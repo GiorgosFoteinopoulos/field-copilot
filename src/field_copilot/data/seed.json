@@ -1,0 +1,106 @@
+{
+    "technicians": [
+        {
+            "id": "T-01",
+            "name": "Nikos Pappas",
+            "role": "field_technician",
+            "region": "Attica North"
+        },
+        {
+            "id": "T-02",
+            "name": "Eleni Georgiou",
+            "role": "field_technician",
+            "region": "Attica South"
+        },
+        {
+            "id": "T-03",
+            "name": "Kostas Dimou",
+            "role": "team_lead",
+            "region": "Attica North"
+        },
+        {
+            "id": "T-04",
+            "name": "Anna Petrou",
+            "role": "dispatcher",
+            "region": "Attica"
+        }
+    ],
+    "customers": [
+        {
+            "id": "C-1001",
+            "name": "Maria Konstantinou",
+            "phone": "+30 690 000 0001",
+            "address": "Kifisias 120, Marousi",
+            "plan": "Fiber 300",
+            "is_business": false
+        },
+        {
+            "id": "C-1002",
+            "name": "Alpha Bakery Ltd",
+            "phone": "+30 210 000 0002",
+            "address": "Ermou 15, Athens",
+            "plan": "Business Fiber 1000",
+            "is_business": true
+        },
+        {
+            "id": "C-1003",
+            "name": "Giannis Alexiou",
+            "phone": "+30 690 000 0003",
+            "address": "Poseidonos 40, Glyfada",
+            "plan": "VDSL 100"
+        }
+    ],
+    "network_elements": [
+        {
+            "id": "NE-OLT-07",
+            "kind": "OLT",
+            "location": "Marousi exchange",
+            "status": "degraded"
+        },
+        {
+            "id": "NE-CAB-112",
+            "kind": "street cabinet",
+            "location": "Ermou / Aiolou",
+            "status": "up"
+        },
+        {
+            "id": "NE-CAB-245",
+            "kind": "street cabinet",
+            "location": "Glyfada centre",
+            "status": "down"
+        }
+    ],
+    "tickets": [
+        {
+            "id": "TCK-0001",
+            "title": "No internet since this morning",
+            "description": "Customer reports the fibre router shows a red LOS light.",
+            "priority": "high",
+            "status": "in_progress",
+            "customer_id": "C-1001",
+            "element_id": "NE-OLT-07",
+            "assigned_to": "T-01",
+            "opened_at": "2026-12-10T08:15:00+02:00"
+        },
+        {
+            "id": "TCK-0002",
+            "title": "Card payments failing, connection drops",
+            "description": "Business line drops every few minutes; card terminal offline.",
+            "priority": "critical",
+            "customer_id": "C-1002",
+            "element_id": "NE-CAB-112",
+            "opened_at": "2026-12-10T10:40:00+02:00"
+        },
+        {
+            "id": "TCK-0003",
+            "title": "Very slow speeds in the evening",
+            "description": "Speed tests show 5 Mbps instead of 100 Mbps after 19:00.",
+            "priority": "medium",
+            "status": "open",
+            "customer_id": "C-1003",
+            "element_id": "NE-CAB-245",
+            "assigned_to": "T-02",
+            "opened_at": "2026-12-09T19:30:00+02:00"
+        }
+    ]
+}
