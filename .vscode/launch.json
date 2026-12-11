@@ -1,0 +1,13 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "Field Copilot: run app",
+            "type": "debugpy",
+            "request": "launch",
+            "module": "field_copilot",
+            "console": "integratedTerminal",
+            "justMyCode": true
+        }
+    ]
+}
