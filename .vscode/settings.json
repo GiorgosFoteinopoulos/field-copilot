@@ -3,5 +3,6 @@
     "python.tesing.unittestEnabled": false,
     "python.testing.pytestArgs": [
         "tests"
-    ]
+    ],
+    "python.analysis.typeCheckingMode": "standard"
 }
