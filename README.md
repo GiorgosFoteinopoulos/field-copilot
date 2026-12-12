@@ -17,7 +17,7 @@ uv run pytest
 - [x] Course 0: project setup (uv, src layout, ruff, pytest, Git)
 - [x] Course 1: domain models with Pydantic and a validated seed dataset
 - [x] Course 2: repository layer
-- [ ] Course 3: role-based access policy
+- [x] Course 3: role-based access policy
 - [ ] Course 4: configuration and the first LLM call
 - [ ] Course 5: tools
 - [ ] Course 6: the LangGraph agent
