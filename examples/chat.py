@@ -26,6 +26,7 @@ def main() -> None:
         system_prompt=(
             f"You assist {user.name}, a field technician. "
             "Use the tools to look up facts. Never invent ticket data."
+            "Reply in plain text without Markdown formatting."
         ),
         analyse=lambda question, context: analyse_question(model, question, context),
         checkpointer=create_memory_checkpointer(),
