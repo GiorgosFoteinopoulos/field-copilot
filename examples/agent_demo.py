@@ -8,6 +8,12 @@ from field_copilot.llm import create_chat_model
 from field_copilot.repository import InMemoryRepository
 from field_copilot.seed import load_seed
 from field_copilot.tools import build_tools
+from field_copilot.understanding import analyse_question
+
+QUESTIONS = [
+    "Help",
+    "What is my most urgent job, and how do I reach the customer?",
+]
 
 
 def main() -> None:
@@ -16,23 +22,25 @@ def main() -> None:
     if user is None:
         raise SystemExit("Technician T-01 not found in the seed data.")
 
+    model = create_chat_model(get_settings())
     agent = build_agent(
-        model=create_chat_model(get_settings()),
+        model=model,
         tools=build_tools(repo, user),
         system_prompt=(
             f"You assist {user.name}, a field technician. "
             "Use the tools to look up facts. Never invent ticket data."
         ),
+        analyse=lambda question: analyse_question(model, question),
     )
     print(agent.get_graph().draw_mermaid())
 
-    question = HumanMessage(
-        "What is my most urgent job, and how do I reach the customer?"
-    )
-    result = agent.invoke({"messages": [question]}, {"recursion_limit": 10})
-
-    for message in result["messages"]:
-        message.pretty_print()
+    for question in QUESTIONS:
+        result = agent.invoke(
+            {"messages": [HumanMessage(question)]}, {"recursion_limit": 10}
+        )
+        print(f"\nAnalysis: {result['analysis']}")
+        for message in result["messages"]:
+            message.pretty_print()
 
 
 if __name__ == "__main__":
