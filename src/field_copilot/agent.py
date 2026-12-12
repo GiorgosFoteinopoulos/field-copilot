@@ -1,10 +1,16 @@
 """The agent as a LangGraph graph: understand, then either clarify or use the model and tools."""
 
 from collections.abc import Callable
-from typing import Annotated, TypedDict
+from typing import Annotated, Literal, TypedDict
 
 from langchain_core.language_models import BaseChatModel
-from langchain_core.messages import AIMessage, AnyMessage, HumanMessage, SystemMessage
+from langchain_core.messages import (
+    AIMessage,
+    AnyMessage,
+    HumanMessage,
+    SystemMessage,
+    ToolMessage,
+)
 from langchain_core.tools import BaseTool
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.checkpoint.memory import InMemorySaver
@@ -12,6 +18,9 @@ from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.message import add_messages
 from langgraph.graph.state import CompiledStateGraph
+from langgraph.types import Command, interrupt
+
+REJECTED_ACTION = "Not done: the technician rejected this action."
 
 from field_copilot.understanding import QuestionAnalysis
 
@@ -56,6 +65,7 @@ def build_agent(
     system_prompt: str,
     analyse: Callable[[str, str], QuestionAnalysis],
     checkpointer: BaseCheckpointSaver | None = None,
+    needs_approval: frozenset[str] = frozenset(),
 ) -> CompiledStateGraph:
     model_with_tools = model.bind_tools(tools)
     tools_by_name = {t.name: t for t in tools}
@@ -89,21 +99,41 @@ def build_agent(
 
     def route_after_model(state: AgentState) -> str:
         last = state["messages"][-1]
-        if isinstance(last, AIMessage) and last.tool_calls:
-            return "tools"
-        return END
+        if not (isinstance(last, AIMessage) and last.tool_calls):
+            return END
+        if any(call["name"] in needs_approval for call in last.tool_calls):
+            return "approve"
+        return "tools"
+
+    def approve(state: AgentState) -> Command[Literal["tools", "model"]]:
+        last = state["messages"][-1]
+        assert isinstance(last, AIMessage)
+        actions = [
+            {"tool": call["name"], "args": call["args"]}
+            for call in last.tool_calls
+            if call["name"] in needs_approval
+        ]
+        approved = interrupt({"actions": actions})
+        if approved is True:
+            return Command(goto="tools")
+        rejections = [
+            ToolMessage(REJECTED_ACTION, tool_call_id=call["id"])
+            for call in last.tool_calls
+        ]
+        return Command(goto="model", update={"messages": rejections})
 
     graph = StateGraph(AgentState)
     graph.add_node("understand", understand)
     graph.add_node("clarify", clarify)
     graph.add_node("model", call_model)
     graph.add_node("tools", run_tools)
+    graph.add_node("approve", approve)
 
     graph.add_edge(START, "understand")
     graph.add_conditional_edges(
         "understand", route_after_understanding, ["clarify", "model"]
     )
     graph.add_edge("clarify", END)
-    graph.add_conditional_edges("model", route_after_model, ["tools", END])
+    graph.add_conditional_edges("model", route_after_model, ["tools", "approve", END])
     graph.add_edge("tools", "model")
     return graph.compile(checkpointer=checkpointer)

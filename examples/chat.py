@@ -10,6 +10,8 @@ from field_copilot.repository import InMemoryRepository
 from field_copilot.seed import load_seed
 from field_copilot.tools import build_tools
 from field_copilot.understanding import analyse_question
+from langgraph.types import Command
+from field_copilot.tools import TOOLS_NEEDING_APPROVAL, build_tools
 
 
 def main() -> None:
@@ -29,6 +31,7 @@ def main() -> None:
         ),
         analyse=lambda question, context: analyse_question(model, question, context),
         checkpointer=create_memory_checkpointer(),
+        needs_approval=TOOLS_NEEDING_APPROVAL,
     )
     config: RunnableConfig = {
         "configurable": {"thread_id": f"chat-{user.id}"},
@@ -43,6 +46,12 @@ def main() -> None:
         if not question:
             continue
         result = agent.invoke({"messages": [HumanMessage(question)]}, config)
+                while "__interrupt__" in result:
+            request = result["__interrupt__"][0].value
+            for action in request["actions"]:
+                print(f"Copilot wants to run {action['tool']} with {action['args']}")
+            answer = input("Approve? (y/n): ").strip().lower()
+            result = agent.invoke(Command(resume=answer == "y"), config)
         print(f"Copilot: {result['messages'][-1].text}")
 
 

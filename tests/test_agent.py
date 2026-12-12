@@ -7,16 +7,19 @@ from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMe
 from langchain_core.outputs import ChatResult
 from langchain_core.runnables import RunnableConfig
 from langgraph.graph.state import CompiledStateGraph
+from langgraph.types import Command
 from pydantic import Field
 
 from field_copilot.agent import (
     CLARIFICATION_REQUEST,
+    REJECTED_ACTION,
     build_agent,
     create_memory_checkpointer,
     describe_conversation,
 )
+from field_copilot.models import TicketStatus
 from field_copilot.repository import InMemoryRepository
-from field_copilot.tools import build_tools
+from field_copilot.tools import TOOLS_NEEDING_APPROVAL, build_tools
 from field_copilot.understanding import Intent, QuestionAnalysis
 
 CLEAR = QuestionAnalysis(
@@ -241,3 +244,74 @@ def test_system_prompt_stays_the_same_across_turns(repo: InMemoryRepository) -> 
     agent.invoke({"messages": [HumanMessage("second")]}, thread("t1"))
 
     assert model.system_prompts == ["Stable prompt.", "Stable prompt."]
+
+
+ASK_TO_RESOLVE = AIMessage(
+    content="",
+    tool_calls=[
+        {"name": "resolve_ticket", "args": {"ticket_id": "TCK-0001"}, "id": "c2"}
+    ],
+)
+
+
+def build_approval_agent(
+    repo: InMemoryRepository, replies: list[AIMessage]
+) -> CompiledStateGraph:
+    user = repo.get_technician("T-01")
+    assert user is not None
+    return build_agent(
+        model=FakeToolModel(messages=iter(replies)),
+        tools=build_tools(repo, user),
+        system_prompt="Test prompt.",
+        analyse=lambda question, context: CLEAR,
+        checkpointer=create_memory_checkpointer(),
+        needs_approval=TOOLS_NEEDING_APPROVAL,
+    )
+
+
+def ticket_status(repo: InMemoryRepository) -> TicketStatus:
+    ticket = repo.get_ticket("TCK-0001")
+    assert ticket is not None
+    return ticket.status
+
+
+def test_action_pauses_for_approval(repo: InMemoryRepository) -> None:
+    agent = build_approval_agent(repo, [ASK_TO_RESOLVE])
+
+    result = agent.invoke({"messages": [HumanMessage("It's fixed")]}, thread("t1"))
+
+    assert result["__interrupt__"][0].value == {
+        "actions": [{"tool": "resolve_ticket", "args": {"ticket_id": "TCK-0001"}}]
+    }
+    assert agent.get_state(thread("t1")).next == ("approve",)
+    assert ticket_status(repo) is TicketStatus.IN_PROGRESS
+
+
+def test_approved_action_runs(repo: InMemoryRepository) -> None:
+    agent = build_approval_agent(repo, [ASK_TO_RESOLVE, AIMessage("Resolved.")])
+    agent.invoke({"messages": [HumanMessage("It's fixed")]}, thread("t1"))
+
+    result = agent.invoke(Command(resume=True), thread("t1"))
+
+    assert ticket_status(repo) is TicketStatus.RESOLVED
+    assert result["messages"][-1].text == "Resolved."
+
+
+def test_rejected_action_does_not_run(repo: InMemoryRepository) -> None:
+    agent = build_approval_agent(repo, [ASK_TO_RESOLVE, AIMessage("Left it open.")])
+    agent.invoke({"messages": [HumanMessage("It's fixed")]}, thread("t1"))
+
+    result = agent.invoke(Command(resume=False), thread("t1"))
+
+    assert ticket_status(repo) is TicketStatus.IN_PROGRESS
+    assert result["messages"][-2].text == REJECTED_ACTION
+    assert result["messages"][-1].text == "Left it open."
+
+
+def test_read_only_tools_need_no_approval(repo: InMemoryRepository) -> None:
+    agent = build_approval_agent(repo, [ASK_FOR_TICKET, AIMessage("Done.")])
+
+    result = agent.invoke({"messages": [HumanMessage("Show TCK-0001")]}, thread("t1"))
+
+    assert "__interrupt__" not in result
+    assert result["messages"][-1].text == "Done."
