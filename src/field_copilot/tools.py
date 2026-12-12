@@ -3,9 +3,11 @@
 from langchain_core.tools import BaseTool, tool
 
 from field_copilot.access import AccessDeniedError, view_ticket
-from field_copilot.models import Technician
+from field_copilot.models import Technician, TicketStatus
 from field_copilot.repository import FieldRepository
 from field_copilot.services import RecordNotFoundError
+
+TOOLS_NEEDING_APPROVAL = frozenset({"resolve_ticket"})
 
 
 def build_tools(repo: FieldRepository, user: Technician) -> list[BaseTool]:
@@ -14,8 +16,9 @@ def build_tools(repo: FieldRepository, user: Technician) -> list[BaseTool]:
     @tool
     def get_ticket_details(ticket_id: str) -> str:
         """Get a ticket with its customer, network element and assigned technician.
-        The ticket id looks like TCK-0001."""
 
+        The ticket id looks like TCK-0001.
+        """
         try:
             context = view_ticket(repo, user, ticket_id)
         except (RecordNotFoundError, AccessDeniedError) as error:
@@ -30,4 +33,19 @@ def build_tools(repo: FieldRepository, user: Technician) -> list[BaseTool]:
             return "No tickets are assigned to you."
         return "\n".join(f"{t.id} [{t.priority}] {t.title}" for t in tickets)
 
-    return [get_ticket_details, list_my_tickets]
+    @tool
+    def resolve_ticket(ticket_id: str) -> str:
+        """Mark a ticket as resolved. Use only when the technician says it is fixed.
+
+        The ticket id looks like TCK-0001.
+        """
+        try:
+            view_ticket(repo, user, ticket_id)
+        except (RecordNotFoundError, AccessDeniedError) as error:
+            return f"Error: {error}"
+        ticket = repo.update_ticket_status(ticket_id, TicketStatus.RESOLVED)
+        if ticket is None:
+            return f"Error: No ticket with id {ticket_id!r}"
+        return f"{ticket.id} is now {ticket.status}."
+
+    return [get_ticket_details, list_my_tickets, resolve_ticket]

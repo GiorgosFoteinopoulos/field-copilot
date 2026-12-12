@@ -2,6 +2,7 @@ import pytest
 from langchain_core.tools import BaseTool
 
 from field_copilot.access import HIDDEN
+from field_copilot.models import TicketStatus
 from field_copilot.repository import InMemoryRepository
 from field_copilot.tools import build_tools
 
@@ -15,7 +16,7 @@ def tools_for(repo: InMemoryRepository, user_id: str) -> dict[str, BaseTool]:
 def test_tool_names_and_arguments(repo: InMemoryRepository) -> None:
     tools = tools_for(repo, "T-01")
 
-    assert set(tools) == {"get_ticket_details", "list_my_tickets"}
+    assert set(tools) == {"get_ticket_details", "list_my_tickets", "resolve_ticket"}
     assert set(tools["get_ticket_details"].args) == {"ticket_id"}
     assert tools["list_my_tickets"].args == {}
 
@@ -57,3 +58,21 @@ def test_list_my_tickets(repo: InMemoryRepository) -> None:
     assert tools_for(repo, "T-04")["list_my_tickets"].invoke({}) == (
         "No tickets are assigned to you."
     )
+
+
+def test_resolve_ticket_changes_the_status(repo: InMemoryRepository) -> None:
+    result = tools_for(repo, "T-01")["resolve_ticket"].invoke({"ticket_id": "TCK-0001"})
+
+    assert result == "TCK-0001 is now resolved."
+    ticket = repo.get_ticket("TCK-0001")
+    assert ticket is not None
+    assert ticket.status is TicketStatus.RESOLVED
+
+
+def test_resolve_ticket_respects_access_rules(repo: InMemoryRepository) -> None:
+    result = tools_for(repo, "T-02")["resolve_ticket"].invoke({"ticket_id": "TCK-0001"})
+
+    assert result.startswith("Error:")
+    ticket = repo.get_ticket("TCK-0001")
+    assert ticket is not None
+    assert ticket.status is TicketStatus.IN_PROGRESS

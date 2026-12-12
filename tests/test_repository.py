@@ -1,4 +1,4 @@
-from field_copilot.models import Ticket
+from field_copilot.models import Ticket, TicketStatus
 from field_copilot.repository import FieldRepository, InMemoryRepository
 from field_copilot.seed import SeedData
 
@@ -59,3 +59,21 @@ def test_tickets_for_technician(repo: InMemoryRepository) -> None:
 
 def test_technician_without_tickets_gets_empty_list(repo: InMemoryRepository) -> None:
     assert repo.tickets_for_technician("T-04") == []
+
+
+def test_update_ticket_status_replaces_the_stored_ticket(
+    repo: InMemoryRepository,
+) -> None:
+    before = repo.get_ticket("TCK-0002")
+    assert before is not None
+
+    after = repo.update_ticket_status("TCK-0002", TicketStatus.RESOLVED)
+
+    assert after is not None
+    assert after.status is TicketStatus.RESOLVED
+    assert repo.get_ticket("TCK-0002") is after
+    assert before.status is TicketStatus.OPEN
+
+
+def test_update_unknown_ticket_returns_none(repo: InMemoryRepository) -> None:
+    assert repo.update_ticket_status("TCK-9999", TicketStatus.RESOLVED) is None

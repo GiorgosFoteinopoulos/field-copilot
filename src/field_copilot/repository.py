@@ -42,6 +42,10 @@ class FieldRepository(Protocol):
 
     def open_tickets(self) -> list[Ticket]: ...
 
+    def update_ticket_status(
+        self, ticket_id: str, status: TicketStatus
+    ) -> Ticket | None: ...
+
 
 class InMemoryRepository:
     """A FieldRepository that keeps everything in dicts, loaded from SeedData."""
@@ -73,3 +77,13 @@ class InMemoryRepository:
             t for t in self._tickets.values() if t.status is not TicketStatus.RESOLVED
         ]
         return sorted(unresolved, key=urgency_key)
+
+    def update_ticket_status(
+        self, ticket_id: str, status: TicketStatus
+    ) -> Ticket | None:
+        ticket = self._tickets.get(ticket_id)
+        if ticket is None:
+            return None
+        updated = ticket.model_copy(update={"status": status})
+        self._tickets[ticket_id] = updated
+        return updated
