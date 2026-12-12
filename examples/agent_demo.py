@@ -30,7 +30,7 @@ def main() -> None:
             f"You assist {user.name}, a field technician. "
             "Use the tools to look up facts. Never invent ticket data."
         ),
-        analyse=lambda question: analyse_question(model, question),
+        analyse=lambda question, context: analyse_question(model, question, context),
     )
     print(agent.get_graph().draw_mermaid())
 

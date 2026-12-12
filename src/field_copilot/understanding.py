@@ -9,7 +9,10 @@ from pydantic import BaseModel, Field
 SYSTEM_PROMPT = (
     "You analyse questions from telecom field technicians. "
     "Decide what they want to know and extract any ticket id they mention. "
-    "Ticket ids look like TCK-0001. Do not answer the question itself."
+    "Ticket ids look like TCK-0001. Do not answer the question itself. "
+    "Use the earlier conversation, if given, to understand follow-up questions "
+    "such as 'what about the customer?'. A follow-up that is clear in context "
+    "does not need clarification."
 )
 
 
@@ -34,9 +37,13 @@ class QuestionAnalysis(BaseModel):
     )
 
 
-def analyse_question(model: BaseChatModel, question: str) -> QuestionAnalysis:
+def analyse_question(
+    model: BaseChatModel, question: str, context: str = ""
+) -> QuestionAnalysis:
+    if context:
+        text = f"Earlier conversation:\n{context}\n\nLatest question:\n{question}"
+    else:
+        text = question
     structured_model = model.with_structured_output(QuestionAnalysis)
-    result = structured_model.invoke(
-        [SystemMessage(SYSTEM_PROMPT), HumanMessage(question)]
-    )
+    result = structured_model.invoke([SystemMessage(SYSTEM_PROMPT), HumanMessage(text)])
     return QuestionAnalysis.model_validate(result)

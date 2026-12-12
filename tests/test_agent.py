@@ -1,10 +1,20 @@
 from collections.abc import Sequence
 from typing import Any
 
+from langchain_core.callbacks import CallbackManagerForLLMRun
 from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
-from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
+from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMessage
+from langchain_core.outputs import ChatResult
+from langchain_core.runnables import RunnableConfig
+from langgraph.graph.state import CompiledStateGraph
+from pydantic import Field
 
-from field_copilot.agent import CLARIFICATION_REQUEST, build_agent
+from field_copilot.agent import (
+    CLARIFICATION_REQUEST,
+    build_agent,
+    create_memory_checkpointer,
+    describe_conversation,
+)
 from field_copilot.repository import InMemoryRepository
 from field_copilot.tools import build_tools
 from field_copilot.understanding import Intent, QuestionAnalysis
@@ -34,7 +44,7 @@ def run_agent(
         model=FakeToolModel(messages=iter(replies)),
         tools=build_tools(repo, user),
         system_prompt="Test prompt.",
-        analyse=lambda question: analysis,
+        analyse=lambda question, context: analysis,
     )
     return agent.invoke({"messages": [HumanMessage("Tell me about TCK-0001")]})
 
@@ -86,3 +96,148 @@ def test_vague_question_is_answered_with_a_clarification(
 
     assert len(result["messages"]) == 2
     assert result["messages"][-1].content == CLARIFICATION_REQUEST
+
+
+def build_remembering_agent(
+    repo: InMemoryRepository,
+    replies: list[AIMessage],
+    analyses: list[QuestionAnalysis],
+) -> CompiledStateGraph:
+    user = repo.get_technician("T-01")
+    assert user is not None
+    remaining = iter(analyses)
+    return build_agent(
+        model=FakeToolModel(messages=iter(replies)),
+        tools=build_tools(repo, user),
+        system_prompt="Test prompt.",
+        analyse=lambda question, context: next(remaining),
+        checkpointer=create_memory_checkpointer(),
+    )
+
+
+def thread(thread_id: str) -> RunnableConfig:
+    return {"configurable": {"thread_id": thread_id}}
+
+
+def test_same_thread_remembers_the_conversation(repo: InMemoryRepository) -> None:
+    agent = build_remembering_agent(
+        repo,
+        replies=[AIMessage("First answer."), AIMessage("Second answer.")],
+        analyses=[CLEAR, CLEAR],
+    )
+
+    agent.invoke({"messages": [HumanMessage("First question")]}, thread("t1"))
+    result = agent.invoke({"messages": [HumanMessage("Second question")]}, thread("t1"))
+
+    assert [m.text for m in result["messages"]] == [
+        "First question",
+        "First answer.",
+        "Second question",
+        "Second answer.",
+    ]
+
+
+def test_different_threads_are_separate(repo: InMemoryRepository) -> None:
+    agent = build_remembering_agent(
+        repo,
+        replies=[AIMessage("Answer one."), AIMessage("Answer two.")],
+        analyses=[CLEAR, CLEAR],
+    )
+
+    agent.invoke({"messages": [HumanMessage("Question one")]}, thread("t1"))
+    result = agent.invoke({"messages": [HumanMessage("Question two")]}, thread("t2"))
+
+    assert len(result["messages"]) == 2
+
+
+def test_clarification_then_follow_up(repo: InMemoryRepository) -> None:
+    agent = build_remembering_agent(
+        repo,
+        replies=[ASK_FOR_TICKET, AIMessage("Here is TCK-0001.")],
+        analyses=[VAGUE, CLEAR],
+    )
+
+    first = agent.invoke({"messages": [HumanMessage("Help")]}, thread("t1"))
+    assert first["messages"][-1].text == CLARIFICATION_REQUEST
+
+    second = agent.invoke({"messages": [HumanMessage("TCK-0001")]}, thread("t1"))
+    assert second["messages"][-1].text == "Here is TCK-0001."
+    assert second["analysis"] == CLEAR
+
+    saved = agent.get_state(thread("t1"))
+    assert len(saved.values["messages"]) == 6
+
+
+def test_describe_conversation_keeps_only_human_and_answer_text() -> None:
+    messages = [
+        HumanMessage("my most urgent ticket"),
+        ASK_FOR_TICKET,
+        ToolMessage("{...}", tool_call_id="c1"),
+        AIMessage("Your most urgent ticket is TCK-0001."),
+    ]
+
+    assert describe_conversation(messages) == (
+        "Technician: my most urgent ticket\n"
+        "Assistant: Your most urgent ticket is TCK-0001."
+    )
+
+
+def test_follow_up_question_is_analysed_with_context(repo: InMemoryRepository) -> None:
+    seen: list[tuple[str, str]] = []
+
+    def recording_analyse(question: str, context: str) -> QuestionAnalysis:
+        seen.append((question, context))
+        return CLEAR
+
+    user = repo.get_technician("T-01")
+    assert user is not None
+    agent = build_agent(
+        model=FakeToolModel(messages=iter([AIMessage("A1."), AIMessage("A2.")])),
+        tools=build_tools(repo, user),
+        system_prompt="Test prompt.",
+        analyse=recording_analyse,
+        checkpointer=create_memory_checkpointer(),
+    )
+
+    agent.invoke({"messages": [HumanMessage("my urgent ticket")]}, thread("t1"))
+    agent.invoke({"messages": [HumanMessage("and the phone?")]}, thread("t1"))
+
+    assert seen == [
+        ("my urgent ticket", ""),
+        ("and the phone?", "Technician: my urgent ticket\nAssistant: A1."),
+    ]
+
+
+class RecordingFakeModel(FakeToolModel):
+    """A fake model that also remembers the system prompt of every call."""
+
+    system_prompts: list[str] = Field(default_factory=list)
+
+    def _generate(
+        self,
+        messages: list[BaseMessage],
+        stop: list[str] | None = None,
+        run_manager: CallbackManagerForLLMRun | None = None,
+        **kwargs: Any,
+    ) -> ChatResult:
+        self.system_prompts.append(messages[0].text)
+        return super()._generate(messages, stop, run_manager, **kwargs)
+
+
+def test_system_prompt_stays_the_same_across_turns(repo: InMemoryRepository) -> None:
+    user = repo.get_technician("T-01")
+    assert user is not None
+    model = RecordingFakeModel(messages=iter([AIMessage("A1."), AIMessage("A2.")]))
+    analyses = iter([CLEAR, CLEAR.model_copy(update={"ticket_id": "TCK-0003"})])
+    agent = build_agent(
+        model=model,
+        tools=build_tools(repo, user),
+        system_prompt="Stable prompt.",
+        analyse=lambda question, context: next(analyses),
+        checkpointer=create_memory_checkpointer(),
+    )
+
+    agent.invoke({"messages": [HumanMessage("first")]}, thread("t1"))
+    agent.invoke({"messages": [HumanMessage("second")]}, thread("t1"))
+
+    assert model.system_prompts == ["Stable prompt.", "Stable prompt."]

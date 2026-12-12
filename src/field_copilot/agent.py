@@ -6,6 +6,9 @@ from typing import Annotated, TypedDict
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, AnyMessage, HumanMessage, SystemMessage
 from langchain_core.tools import BaseTool
+from langgraph.checkpoint.base import BaseCheckpointSaver
+from langgraph.checkpoint.memory import InMemorySaver
+from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.message import add_messages
 from langgraph.graph.state import CompiledStateGraph
@@ -17,6 +20,30 @@ CLARIFICATION_REQUEST = (
     "(for example TCK-0001) or say what you want to know?"
 )
 
+STATE_TYPES_ALLOWED_IN_CHECKPOINTS = [
+    ("field_copilot.understanding", "Intent"),
+    ("field_copilot.understanding", "QuestionAnalysis"),
+]
+
+
+def create_memory_checkpointer() -> InMemorySaver:
+    """A checkpointer that keeps conversations in memory until the program stops."""
+    serializer = JsonPlusSerializer(
+        allowed_msgpack_modules=STATE_TYPES_ALLOWED_IN_CHECKPOINTS
+    )
+    return InMemorySaver(serde=serializer)
+
+
+def describe_conversation(messages: list[AnyMessage], max_lines: int = 6) -> str:
+    """Turn the earlier conversation into short plain text for the analysis step."""
+    lines: list[str] = []
+    for message in messages:
+        if isinstance(message, HumanMessage):
+            lines.append(f"Technician: {message.text}")
+        elif isinstance(message, AIMessage) and message.text:
+            lines.append(f"Assistant: {message.text}")
+    return "\n".join(lines[-max_lines:])
+
 
 class AgentState(TypedDict):
     messages: Annotated[list[AnyMessage], add_messages]
@@ -27,15 +54,17 @@ def build_agent(
     model: BaseChatModel,
     tools: list[BaseTool],
     system_prompt: str,
-    analyse: Callable[[str], QuestionAnalysis],
+    analyse: Callable[[str, str], QuestionAnalysis],
+    checkpointer: BaseCheckpointSaver | None = None,
 ) -> CompiledStateGraph:
     model_with_tools = model.bind_tools(tools)
     tools_by_name = {t.name: t for t in tools}
 
     def understand(state: AgentState) -> dict[str, QuestionAnalysis]:
-        question = state["messages"][-1]
+        *earlier, question = state["messages"]
         assert isinstance(question, HumanMessage)
-        return {"analysis": analyse(question.text)}
+        context = describe_conversation(earlier)
+        return {"analysis": analyse(question.text, context)}
 
     def route_after_understanding(state: AgentState) -> str:
         analysis = state["analysis"]
@@ -47,11 +76,9 @@ def build_agent(
         return {"messages": [AIMessage(CLARIFICATION_REQUEST)]}
 
     def call_model(state: AgentState) -> dict[str, list[AnyMessage]]:
-        prompt = system_prompt
-        analysis = state["analysis"]
-        if analysis is not None and analysis.ticket_id:
-            prompt += f" The question is about ticket {analysis.ticket_id}."
-        reply = model_with_tools.invoke([SystemMessage(prompt), *state["messages"]])
+        reply = model_with_tools.invoke(
+            [SystemMessage(system_prompt), *state["messages"]]
+        )
         return {"messages": [reply]}
 
     def run_tools(state: AgentState) -> dict[str, list[AnyMessage]]:
@@ -79,4 +106,4 @@ def build_agent(
     graph.add_edge("clarify", END)
     graph.add_conditional_edges("model", route_after_model, ["tools", END])
     graph.add_edge("tools", "model")
-    return graph.compile()
+    return graph.compile(checkpointer=checkpointer)
