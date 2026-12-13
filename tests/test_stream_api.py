@@ -43,7 +43,7 @@ def analysis() -> list[QuestionAnalysis]:
 def client(
     repo: InMemoryRepository, model: FakeToolModel, analysis: list[QuestionAnalysis]
 ) -> Iterator[TestClient]:
-    checkpointer = create_memory_checkpointer
+    checkpointer = create_memory_checkpointer()
     app.dependency_overrides[get_repository] = lambda: repo
     app.dependency_overrides[get_chat_model] = lambda: model
     app.dependency_overrides[get_checkpointer] = lambda: checkpointer
