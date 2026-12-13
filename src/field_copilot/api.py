@@ -1,12 +1,14 @@
-"""The HTTP API: the same rules as the agent, reached over HTTP instead of a terminal"""
+"""The HTTP API: the same rules as the agent, reached over HTTP instead of a terminal."""
 
-from collections.abc import Callable
+import json
+from collections.abc import AsyncIterator, Callable
 from functools import lru_cache
 from typing import Annotated, Any
 
 from fastapi import Depends, FastAPI, Header, HTTPException, status
+from fastapi.responses import StreamingResponse
 from langchain_core.language_models import BaseChatModel
-from langchain_core.messages import HumanMessage
+from langchain_core.messages import AIMessage, HumanMessage
 from langchain_core.runnables import RunnableConfig
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.graph.state import CompiledStateGraph
@@ -25,6 +27,9 @@ from field_copilot.tools import TOOLS_NEEDING_APPROVAL, build_tools
 from field_copilot.understanding import QuestionAnalysis, analyse_question
 
 app = FastAPI(title="Field Copilot")
+
+
+# ---------- Request and response models ----------
 
 
 class ChatRequest(BaseModel):
@@ -48,19 +53,21 @@ class ChatResponse(BaseModel):
     pending_actions: list[PendingAction] = Field(default_factory=list)
 
 
+# ---------- Dependencies ----------
+
 Analyse = Callable[[str, str], QuestionAnalysis]
-
-
-@lru_cache
-def get_checkpointer() -> BaseCheckpointSaver:
-    """One shared conversation store for the whole running application."""
-    return create_memory_checkpointer()
 
 
 @lru_cache
 def get_repository() -> FieldRepository:
     """One shared repository for the whole running application."""
     return InMemoryRepository(load_seed())
+
+
+@lru_cache
+def get_checkpointer() -> BaseCheckpointSaver:
+    """One shared conversation store for the whole running application."""
+    return create_memory_checkpointer()
 
 
 @lru_cache
@@ -111,6 +118,9 @@ def get_agent(
 AgentDep = Annotated[CompiledStateGraph, Depends(get_agent)]
 
 
+# ---------- Helpers ----------
+
+
 def thread_config(user: Technician, conversation_id: str) -> RunnableConfig:
     """Each user's conversations live in their own threads."""
     return {
@@ -135,6 +145,39 @@ def to_response(conversation_id: str, result: dict[str, Any]) -> ChatResponse:
     return ChatResponse(
         conversation_id=conversation_id, reply=result["messages"][-1].text
     )
+
+
+STREAMED_NODES = {"model", "clarify"}
+
+
+def sse(event: str, data: dict[str, Any]) -> str:
+    """Format one server-sent event."""
+    return f"event: {event}\ndata: {json.dumps(data)}\n\n"
+
+
+async def stream_events(
+    agent: CompiledStateGraph, message: str, config: RunnableConfig
+) -> AsyncIterator[str]:
+    """Run the agent and yield its answer as server-sent events, piece by piece."""
+    inputs = {"messages": [HumanMessage(message)]}
+    async for mode, chunk in agent.astream(
+        inputs, config, stream_mode=["messages", "updates"]
+    ):
+        if mode == "messages" and isinstance(chunk, tuple):
+            piece, metadata = chunk
+            if (
+                metadata.get("langgraph_node") in STREAMED_NODES
+                and isinstance(piece, AIMessage)
+                and piece.text
+            ):
+                yield sse("token", {"text": piece.text})
+        elif mode == "updates" and isinstance(chunk, dict) and "__interrupt__" in chunk:
+            interrupts = chunk["__interrupt__"]
+            yield sse("pending", {"actions": interrupts[0].value["actions"]})
+    yield sse("done", {})
+
+
+# ---------- Endpoints ----------
 
 
 @app.get("/health")
@@ -185,7 +228,24 @@ def approve_action(
     config = thread_config(user, request.conversation_id)
     if not is_waiting_for_approval(agent, config):
         raise HTTPException(
-            status.HTTP_409_CONFLICT, "No action is waiting for approval"
+            status.HTTP_409_CONFLICT, "No action is waiting for approval."
         )
     result = agent.invoke(Command(resume=request.approved), config)
     return to_response(request.conversation_id, result)
+
+
+@app.post("/chat/stream")
+async def chat_stream(
+    request: ChatRequest, user: CurrentUser, agent: AgentDep
+) -> StreamingResponse:
+    """Like POST /chat, but the answer arrives piece by piece as server-sent events."""
+    config = thread_config(user, request.conversation_id)
+    state = await agent.aget_state(config)
+    if "approve" in state.next:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "Approve or reject the pending action first."
+        )
+    return StreamingResponse(
+        stream_events(agent, request.message, config),
+        media_type="text/event-stream",
+    )

@@ -21,7 +21,7 @@ uv run pytest
 - [x] Course 4: configuration and the first LLM call
 - [x] Course 5: tools
 - [x] Course 6: the LangGraph agent
-- [ ] Course 7: memory, persistence and human-in-the-loop
-- [ ] Course 8: FastAPI service
+- [x] Course 7: memory, persistence and human-in-the-loop
+- [x] Course 8: FastAPI service
 - [ ] Course 9: RAG with PostgreSQL and pgvector
 - [ ] Course 10: testing, CI, Docker
