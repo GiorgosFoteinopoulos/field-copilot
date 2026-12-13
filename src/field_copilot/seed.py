@@ -6,7 +6,7 @@ from pydantic import BaseModel
 
 from field_copilot.models import Customer, NetworkElement, Technician, Ticket
 
-DEMO_DATA_PATH = Path(__file__).resolve().parent / "data" / "seed.json"
+DEMO_DATA_PATH = Path(__file__).resolve().parent / "data" / "demo.json"
 
 
 class SeedData(BaseModel):
