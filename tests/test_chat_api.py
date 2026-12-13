@@ -28,6 +28,11 @@ ASK_TO_RESOLVE = AIMessage(
 
 
 @pytest.fixture
+def model() -> CountingFakeModel:
+    return CountingFakeModel(messages=iter([]))
+
+
+@pytest.fixture
 def client(repo: InMemoryRepository, model: CountingFakeModel) -> Iterator[TestClient]:
     checkpointer = create_memory_checkpointer()
     app.dependency_overrides[get_repository] = lambda: repo
