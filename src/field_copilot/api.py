@@ -20,6 +20,7 @@ from field_copilot.agent import build_agent, create_memory_checkpointer
 from field_copilot.config import get_settings
 from field_copilot.llm import create_chat_model
 from field_copilot.models import Technician, Ticket
+from field_copilot.postgres import PostgresRepository, connect
 from field_copilot.repository import FieldRepository, InMemoryRepository
 from field_copilot.seed import load_seed
 from field_copilot.services import RecordNotFoundError, TicketContext
@@ -60,8 +61,11 @@ Analyse = Callable[[str, str], QuestionAnalysis]
 
 @lru_cache
 def get_repository() -> FieldRepository:
-    """One shared repository for the whole running application."""
-    return InMemoryRepository(load_seed())
+    """One shared repository: PostgreSQL if DATABASE_URL is set, otherwise memory."""
+    database_url = get_settings().database_url
+    if database_url is None:
+        return InMemoryRepository(load_seed())
+    return PostgresRepository(connect(database_url))
 
 
 @lru_cache

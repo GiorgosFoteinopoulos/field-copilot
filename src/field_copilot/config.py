@@ -16,6 +16,7 @@ class Settings(BaseSettings):
     anthropic_api_key: SecretStr
     model_name: str = "claude-haiku-5-5"
     max_tokens: int = 1024
+    database_url: str | None = None
 
 
 @lru_cache
