@@ -1,106 +1,822 @@
 {
-    "technicians": [
-        {
-            "id": "T-01",
-            "name": "Nikos Pappas",
-            "role": "field_technician",
-            "region": "Attica North"
-        },
-        {
-            "id": "T-02",
-            "name": "Eleni Georgiou",
-            "role": "field_technician",
-            "region": "Attica South"
-        },
-        {
-            "id": "T-03",
-            "name": "Kostas Dimou",
-            "role": "team_lead",
-            "region": "Attica North"
-        },
-        {
-            "id": "T-04",
-            "name": "Anna Petrou",
-            "role": "dispatcher",
-            "region": "Attica"
-        }
-    ],
-    "customers": [
-        {
-            "id": "C-1001",
-            "name": "Maria Konstantinou",
-            "phone": "+30 690 000 0001",
-            "address": "Kifisias 120, Marousi",
-            "plan": "Fiber 300",
-            "is_business": false
-        },
-        {
-            "id": "C-1002",
-            "name": "Alpha Bakery Ltd",
-            "phone": "+30 210 000 0002",
-            "address": "Ermou 15, Athens",
-            "plan": "Business Fiber 1000",
-            "is_business": true
-        },
-        {
-            "id": "C-1003",
-            "name": "Giannis Alexiou",
-            "phone": "+30 690 000 0003",
-            "address": "Poseidonos 40, Glyfada",
-            "plan": "VDSL 100"
-        }
-    ],
-    "network_elements": [
-        {
-            "id": "NE-OLT-07",
-            "kind": "OLT",
-            "location": "Marousi exchange",
-            "status": "degraded"
-        },
-        {
-            "id": "NE-CAB-112",
-            "kind": "street cabinet",
-            "location": "Ermou / Aiolou",
-            "status": "up"
-        },
-        {
-            "id": "NE-CAB-245",
-            "kind": "street cabinet",
-            "location": "Glyfada centre",
-            "status": "down"
-        }
-    ],
-    "tickets": [
-        {
-            "id": "TCK-0001",
-            "title": "No internet since this morning",
-            "description": "Customer reports the fibre router shows a red LOS light.",
-            "priority": "high",
-            "status": "in_progress",
-            "customer_id": "C-1001",
-            "element_id": "NE-OLT-07",
-            "assigned_to": "T-01",
-            "opened_at": "2026-12-10T08:15:00+02:00"
-        },
-        {
-            "id": "TCK-0002",
-            "title": "Card payments failing, connection drops",
-            "description": "Business line drops every few minutes; card terminal offline.",
-            "priority": "critical",
-            "customer_id": "C-1002",
-            "element_id": "NE-CAB-112",
-            "opened_at": "2026-12-10T10:40:00+02:00"
-        },
-        {
-            "id": "TCK-0003",
-            "title": "Very slow speeds in the evening",
-            "description": "Speed tests show 5 Mbps instead of 100 Mbps after 19:00.",
-            "priority": "medium",
-            "status": "open",
-            "customer_id": "C-1003",
-            "element_id": "NE-CAB-245",
-            "assigned_to": "T-02",
-            "opened_at": "2026-12-09T19:30:00+02:00"
-        }
-    ]
+  "technicians": [
+    {
+      "id": "T-01",
+      "name": "Nikos Pappas",
+      "role": "field_technician",
+      "region": "Attica North"
+    },
+    {
+      "id": "T-02",
+      "name": "Eleni Georgiou",
+      "role": "field_technician",
+      "region": "Attica South"
+    },
+    {
+      "id": "T-03",
+      "name": "Kostas Dimou",
+      "role": "team_lead",
+      "region": "Attica North"
+    },
+    {
+      "id": "T-04",
+      "name": "Anna Petrou",
+      "role": "dispatcher",
+      "region": "Attica"
+    },
+    {
+      "id": "T-05",
+      "name": "Dimitris Vlachos",
+      "role": "field_technician",
+      "region": "Attica North"
+    },
+    {
+      "id": "T-06",
+      "name": "Sofia Karali",
+      "role": "field_technician",
+      "region": "Attica South"
+    },
+    {
+      "id": "T-07",
+      "name": "Petros Antoniou",
+      "role": "field_technician",
+      "region": "Piraeus"
+    },
+    {
+      "id": "T-08",
+      "name": "Ioanna Mavridi",
+      "role": "field_technician",
+      "region": "Piraeus"
+    },
+    {
+      "id": "T-09",
+      "name": "Vasso Nikolaou",
+      "role": "team_lead",
+      "region": "Attica South"
+    }
+  ],
+  "customers": [
+    {
+      "id": "C-1001",
+      "name": "Aegean Dental Clinic Ltd",
+      "phone": "+30 693 3283286",
+      "address": "Akti Miaouli 174, Piraeus",
+      "plan": "Business Fiber 500",
+      "is_business": true
+    },
+    {
+      "id": "C-1002",
+      "name": "Giannis Lemonidou",
+      "phone": "+30 690 1302535",
+      "address": "Iroon Polytechniou 60, Piraeus",
+      "plan": "VDSL 50",
+      "is_business": false
+    },
+    {
+      "id": "C-1003",
+      "name": "Athina Ioannou",
+      "phone": "+30 693 5595557",
+      "address": "Akti Miaouli 41, Piraeus",
+      "plan": "VDSL 50",
+      "is_business": false
+    },
+    {
+      "id": "C-1004",
+      "name": "Eleni Papadopoulou",
+      "phone": "+30 695 2042519",
+      "address": "Karaiskou 25, Piraeus",
+      "plan": "Fiber 500",
+      "is_business": false
+    },
+    {
+      "id": "C-1005",
+      "name": "Stelios Stavrou",
+      "phone": "+30 697 6493045",
+      "address": "Grigoriou Lambraki 21, Attica South",
+      "plan": "Fiber 300",
+      "is_business": false
+    },
+    {
+      "id": "C-1006",
+      "name": "Fotini Lemonidou",
+      "phone": "+30 699 2962139",
+      "address": "Akti Miaouli 170, Piraeus",
+      "plan": "VDSL 100",
+      "is_business": false
+    },
+    {
+      "id": "C-1007",
+      "name": "Giannis Ioannou",
+      "phone": "+30 696 3848428",
+      "address": "Agiou Konstantinou 42, Attica North",
+      "plan": "Fiber 300",
+      "is_business": false
+    },
+    {
+      "id": "C-1008",
+      "name": "Fotini Stavrou",
+      "phone": "+30 699 7503803",
+      "address": "Vouliagmenis 42, Attica South",
+      "plan": "Fiber 300",
+      "is_business": false
+    },
+    {
+      "id": "C-1009",
+      "name": "Fotini Kyriakou",
+      "phone": "+30 695 9631916",
+      "address": "Vouliagmenis 9, Attica South",
+      "plan": "Fiber 500",
+      "is_business": false
+    },
+    {
+      "id": "C-1010",
+      "name": "Giannis Ioannou",
+      "phone": "+30 693 7719179",
+      "address": "Grigoriou Lambraki 165, Attica South",
+      "plan": "VDSL 100",
+      "is_business": false
+    },
+    {
+      "id": "C-1011",
+      "name": "Blue Harbour Cafe Ltd",
+      "phone": "+30 698 6515304",
+      "address": "Grigoriou Lambraki 150, Attica South",
+      "plan": "Business Fiber 1000",
+      "is_business": true
+    },
+    {
+      "id": "C-1012",
+      "name": "Katerina Sarris",
+      "phone": "+30 691 8731771",
+      "address": "Poseidonos 40, Attica South",
+      "plan": "VDSL 50",
+      "is_business": false
+    },
+    {
+      "id": "C-1013",
+      "name": "Aegean Dental Clinic Ltd",
+      "phone": "+30 699 1657304",
+      "address": "Karaiskou 153, Piraeus",
+      "plan": "Business Fiber 500",
+      "is_business": true
+    },
+    {
+      "id": "C-1014",
+      "name": "Athina Konstantinou",
+      "phone": "+30 698 8685371",
+      "address": "Lazaraki 29, Attica South",
+      "plan": "Fiber 300",
+      "is_business": false
+    },
+    {
+      "id": "C-1015",
+      "name": "Panagiotis Konstantinou",
+      "phone": "+30 698 8803927",
+      "address": "Poseidonos 161, Attica South",
+      "plan": "VDSL 100",
+      "is_business": false
+    },
+    {
+      "id": "C-1016",
+      "name": "Athina Lemonidou",
+      "phone": "+30 692 4823646",
+      "address": "Poseidonos 154, Attica South",
+      "plan": "Fiber 500",
+      "is_business": false
+    },
+    {
+      "id": "C-1017",
+      "name": "Giannis Raptis",
+      "phone": "+30 693 1594946",
+      "address": "Poseidonos 22, Attica South",
+      "plan": "VDSL 100",
+      "is_business": false
+    },
+    {
+      "id": "C-1018",
+      "name": "Giannis Sarris",
+      "phone": "+30 692 7758787",
+      "address": "Iroon Polytechniou 68, Piraeus",
+      "plan": "Fiber 500",
+      "is_business": false
+    },
+    {
+      "id": "C-1019",
+      "name": "Despina Ioannou",
+      "phone": "+30 694 5087118",
+      "address": "Karaiskou 133, Piraeus",
+      "plan": "Fiber 500",
+      "is_business": false
+    },
+    {
+      "id": "C-1020",
+      "name": "Blue Harbour Cafe Ltd",
+      "phone": "+30 695 1214770",
+      "address": "Vouliagmenis 2, Attica South",
+      "plan": "Business Fiber 1000",
+      "is_business": true
+    },
+    {
+      "id": "C-1021",
+      "name": "Maria Ioannou",
+      "phone": "+30 690 9806413",
+      "address": "Kifisias 132, Attica North",
+      "plan": "Fiber 300",
+      "is_business": false
+    },
+    {
+      "id": "C-1022",
+      "name": "Panagiotis Ioannou",
+      "phone": "+30 699 6908744",
+      "address": "Vas. Sofias 122, Attica North",
+      "plan": "Fiber 500",
+      "is_business": false
+    },
+    {
+      "id": "C-1023",
+      "name": "Alpha Bakery Ltd",
+      "phone": "+30 695 5337735",
+      "address": "Grigoriou Lambraki 14, Attica South",
+      "plan": "Business Fiber 500",
+      "is_business": true
+    },
+    {
+      "id": "C-1024",
+      "name": "Fotini Alexiou",
+      "phone": "+30 696 8456559",
+      "address": "Akti Miaouli 64, Piraeus",
+      "plan": "Fiber 300",
+      "is_business": false
+    },
+    {
+      "id": "C-1025",
+      "name": "Olive Tree Taverna Ltd",
+      "phone": "+30 696 2875563",
+      "address": "Kapodistriou 64, Attica North",
+      "plan": "Business Fiber 1000",
+      "is_business": true
+    },
+    {
+      "id": "C-1026",
+      "name": "Thanos Sarris",
+      "phone": "+30 690 7679856",
+      "address": "Kifisias 24, Attica North",
+      "plan": "Fiber 300",
+      "is_business": false
+    },
+    {
+      "id": "C-1027",
+      "name": "Olive Tree Taverna Ltd",
+      "phone": "+30 693 9857570",
+      "address": "Kifisias 43, Attica North",
+      "plan": "Business Fiber 500",
+      "is_business": true
+    },
+    {
+      "id": "C-1028",
+      "name": "Olive Tree Taverna Ltd",
+      "phone": "+30 697 3927930",
+      "address": "Grigoriou Lambraki 40, Attica South",
+      "plan": "Business Fiber 500",
+      "is_business": true
+    },
+    {
+      "id": "C-1029",
+      "name": "Maria Lemonidou",
+      "phone": "+30 695 1581821",
+      "address": "Kapodistriou 129, Attica North",
+      "plan": "Fiber 300",
+      "is_business": false
+    },
+    {
+      "id": "C-1030",
+      "name": "Kronos Accounting Ltd",
+      "phone": "+30 692 1702113",
+      "address": "Iroon Polytechniou 104, Piraeus",
+      "plan": "Business Fiber 1000",
+      "is_business": true
+    },
+    {
+      "id": "C-1031",
+      "name": "Stelios Ioannou",
+      "phone": "+30 699 1837868",
+      "address": "Agiou Konstantinou 67, Attica North",
+      "plan": "Fiber 300",
+      "is_business": false
+    },
+    {
+      "id": "C-1032",
+      "name": "Christos Ioannou",
+      "phone": "+30 696 2345915",
+      "address": "Kapodistriou 81, Attica North",
+      "plan": "VDSL 100",
+      "is_business": false
+    },
+    {
+      "id": "C-1033",
+      "name": "Kronos Accounting Ltd",
+      "phone": "+30 691 6504492",
+      "address": "Agiou Konstantinou 34, Attica North",
+      "plan": "Business Fiber 1000",
+      "is_business": true
+    },
+    {
+      "id": "C-1034",
+      "name": "Giorgos Raptis",
+      "phone": "+30 692 5489900",
+      "address": "Lazaraki 157, Attica South",
+      "plan": "VDSL 100",
+      "is_business": false
+    },
+    {
+      "id": "C-1035",
+      "name": "Fotini Sarris",
+      "phone": "+30 691 9993200",
+      "address": "Grigoriou Lambraki 30, Piraeus",
+      "plan": "VDSL 100",
+      "is_business": false
+    },
+    {
+      "id": "C-1036",
+      "name": "Katerina Stavrou",
+      "phone": "+30 699 3156617",
+      "address": "Vas. Sofias 176, Attica North",
+      "plan": "VDSL 100",
+      "is_business": false
+    },
+    {
+      "id": "C-1037",
+      "name": "Athina Makri",
+      "phone": "+30 690 1947939",
+      "address": "Grigoriou Lambraki 12, Piraeus",
+      "plan": "VDSL 100",
+      "is_business": false
+    },
+    {
+      "id": "C-1038",
+      "name": "Katerina Theodorou",
+      "phone": "+30 692 8598239",
+      "address": "Kapodistriou 144, Attica North",
+      "plan": "VDSL 100",
+      "is_business": false
+    },
+    {
+      "id": "C-1039",
+      "name": "Aegean Dental Clinic Ltd",
+      "phone": "+30 698 1367049",
+      "address": "Vas. Sofias 111, Attica North",
+      "plan": "Business Fiber 1000",
+      "is_business": true
+    },
+    {
+      "id": "C-1040",
+      "name": "Delta Pharmacy Ltd",
+      "phone": "+30 695 3155088",
+      "address": "Kifisias 91, Attica North",
+      "plan": "Business Fiber 1000",
+      "is_business": true
+    }
+  ],
+  "network_elements": [
+    {
+      "id": "NE-OLT-07",
+      "kind": "OLT",
+      "location": "Marousi exchange",
+      "status": "degraded"
+    },
+    {
+      "id": "NE-OLT-11",
+      "kind": "OLT",
+      "location": "Kifisia exchange",
+      "status": "up"
+    },
+    {
+      "id": "NE-CAB-112",
+      "kind": "street cabinet",
+      "location": "Chalandri centre",
+      "status": "up"
+    },
+    {
+      "id": "NE-CAB-245",
+      "kind": "street cabinet",
+      "location": "Glyfada centre",
+      "status": "down"
+    },
+    {
+      "id": "NE-OLT-21",
+      "kind": "OLT",
+      "location": "Voula exchange",
+      "status": "up"
+    },
+    {
+      "id": "NE-CAB-301",
+      "kind": "street cabinet",
+      "location": "Piraeus port",
+      "status": "degraded"
+    },
+    {
+      "id": "NE-OLT-31",
+      "kind": "OLT",
+      "location": "Piraeus exchange",
+      "status": "up"
+    }
+  ],
+  "tickets": [
+    {
+      "id": "TCK-0001",
+      "title": "TV service freezing",
+      "description": "IPTV picture freezes several times an hour.",
+      "priority": "medium",
+      "status": "resolved",
+      "customer_id": "C-1036",
+      "element_id": "NE-OLT-11",
+      "assigned_to": "T-01",
+      "opened_at": "2026-12-11T17:00:00+02:00"
+    },
+    {
+      "id": "TCK-0002",
+      "title": "No dial tone on the landline",
+      "description": "Phone line is silent; internet still works.",
+      "priority": "medium",
+      "status": "open",
+      "customer_id": "C-1012",
+      "element_id": "NE-OLT-21",
+      "assigned_to": "T-06",
+      "opened_at": "2026-12-10T17:00:00+02:00"
+    },
+    {
+      "id": "TCK-0003",
+      "title": "Very slow speeds",
+      "description": "Speed tests show 5 Mbps instead of the plan speed.",
+      "priority": "medium",
+      "status": "open",
+      "customer_id": "C-1031",
+      "element_id": "NE-OLT-07",
+      "assigned_to": "T-01",
+      "opened_at": "2026-12-08T11:00:00+02:00"
+    },
+    {
+      "id": "TCK-0004",
+      "title": "Connection drops repeatedly",
+      "description": "Line drops every few minutes, worst in the evening.",
+      "priority": "high",
+      "status": "resolved",
+      "customer_id": "C-1013",
+      "element_id": "NE-OLT-31",
+      "assigned_to": "T-08",
+      "opened_at": "2026-12-10T09:00:00+02:00"
+    },
+    {
+      "id": "TCK-0005",
+      "title": "Router keeps rebooting",
+      "description": "Router restarts by itself roughly every 5 minutes.",
+      "priority": "critical",
+      "status": "resolved",
+      "customer_id": "C-1033",
+      "element_id": "NE-OLT-11",
+      "assigned_to": "T-01",
+      "opened_at": "2026-12-07T15:00:00+02:00"
+    },
+    {
+      "id": "TCK-0006",
+      "title": "No internet connection",
+      "description": "Router shows a red LOS light; no service since 05:00.",
+      "priority": "high",
+      "status": "open",
+      "customer_id": "C-1038",
+      "element_id": "NE-OLT-11",
+      "assigned_to": "T-05",
+      "opened_at": "2026-12-12T05:00:00+02:00"
+    },
+    {
+      "id": "TCK-0007",
+      "title": "TV service freezing",
+      "description": "IPTV picture freezes several times an hour.",
+      "priority": "medium",
+      "status": "open",
+      "customer_id": "C-1008",
+      "element_id": "NE-OLT-21",
+      "assigned_to": null,
+      "opened_at": "2026-12-11T08:00:00+02:00"
+    },
+    {
+      "id": "TCK-0008",
+      "title": "No dial tone on the landline",
+      "description": "Phone line is silent; internet still works.",
+      "priority": "critical",
+      "status": "in_progress",
+      "customer_id": "C-1013",
+      "element_id": "NE-OLT-31",
+      "assigned_to": "T-07",
+      "opened_at": "2026-12-12T15:00:00+02:00"
+    },
+    {
+      "id": "TCK-0009",
+      "title": "Router keeps rebooting",
+      "description": "Router restarts by itself roughly every 5 minutes.",
+      "priority": "critical",
+      "status": "open",
+      "customer_id": "C-1033",
+      "element_id": "NE-OLT-11",
+      "assigned_to": null,
+      "opened_at": "2026-12-09T00:00:00+02:00"
+    },
+    {
+      "id": "TCK-0010",
+      "title": "No dial tone on the landline",
+      "description": "Phone line is silent; internet still works.",
+      "priority": "critical",
+      "status": "open",
+      "customer_id": "C-1027",
+      "element_id": "NE-CAB-112",
+      "assigned_to": "T-05",
+      "opened_at": "2026-12-11T12:00:00+02:00"
+    },
+    {
+      "id": "TCK-0011",
+      "title": "No dial tone on the landline",
+      "description": "Phone line is silent; internet still works.",
+      "priority": "critical",
+      "status": "in_progress",
+      "customer_id": "C-1028",
+      "element_id": "NE-OLT-21",
+      "assigned_to": "T-06",
+      "opened_at": "2026-12-08T15:00:00+02:00"
+    },
+    {
+      "id": "TCK-0012",
+      "title": "Connection drops repeatedly",
+      "description": "Line drops every few minutes, worst in the evening.",
+      "priority": "critical",
+      "status": "open",
+      "customer_id": "C-1011",
+      "element_id": "NE-CAB-245",
+      "assigned_to": "T-02",
+      "opened_at": "2026-12-07T21:00:00+02:00"
+    },
+    {
+      "id": "TCK-0013",
+      "title": "Very slow speeds",
+      "description": "Speed tests show 15 Mbps instead of the plan speed.",
+      "priority": "high",
+      "status": "open",
+      "customer_id": "C-1015",
+      "element_id": "NE-CAB-245",
+      "assigned_to": null,
+      "opened_at": "2026-12-13T02:00:00+02:00"
+    },
+    {
+      "id": "TCK-0014",
+      "title": "Router keeps rebooting",
+      "description": "Router restarts by itself roughly every 10 minutes.",
+      "priority": "high",
+      "status": "in_progress",
+      "customer_id": "C-1030",
+      "element_id": "NE-OLT-31",
+      "assigned_to": "T-08",
+      "opened_at": "2026-12-07T05:00:00+02:00"
+    },
+    {
+      "id": "TCK-0015",
+      "title": "Router keeps rebooting",
+      "description": "Router restarts by itself roughly every 20 minutes.",
+      "priority": "high",
+      "status": "in_progress",
+      "customer_id": "C-1016",
+      "element_id": "NE-CAB-245",
+      "assigned_to": "T-02",
+      "opened_at": "2026-12-13T07:00:00+02:00"
+    },
+    {
+      "id": "TCK-0016",
+      "title": "No internet connection",
+      "description": "Router shows a red LOS light; no service since 10:00.",
+      "priority": "medium",
+      "status": "resolved",
+      "customer_id": "C-1034",
+      "element_id": "NE-OLT-21",
+      "assigned_to": "T-02",
+      "opened_at": "2026-12-07T10:00:00+02:00"
+    },
+    {
+      "id": "TCK-0017",
+      "title": "No dial tone on the landline",
+      "description": "Phone line is silent; internet still works.",
+      "priority": "critical",
+      "status": "resolved",
+      "customer_id": "C-1030",
+      "element_id": "NE-OLT-31",
+      "assigned_to": "T-08",
+      "opened_at": "2026-12-06T20:00:00+02:00"
+    },
+    {
+      "id": "TCK-0018",
+      "title": "Connection drops repeatedly",
+      "description": "Line drops every few minutes, worst in the evening.",
+      "priority": "medium",
+      "status": "in_progress",
+      "customer_id": "C-1031",
+      "element_id": "NE-OLT-11",
+      "assigned_to": "T-05",
+      "opened_at": "2026-12-10T17:00:00+02:00"
+    },
+    {
+      "id": "TCK-0019",
+      "title": "No internet connection",
+      "description": "Router shows a red LOS light; no service since 07:00.",
+      "priority": "medium",
+      "status": "open",
+      "customer_id": "C-1018",
+      "element_id": "NE-OLT-31",
+      "assigned_to": null,
+      "opened_at": "2026-12-10T07:00:00+02:00"
+    },
+    {
+      "id": "TCK-0020",
+      "title": "Very slow speeds",
+      "description": "Speed tests show 8 Mbps instead of the plan speed.",
+      "priority": "high",
+      "status": "in_progress",
+      "customer_id": "C-1009",
+      "element_id": "NE-CAB-245",
+      "assigned_to": "T-02",
+      "opened_at": "2026-12-09T06:00:00+02:00"
+    },
+    {
+      "id": "TCK-0021",
+      "title": "No dial tone on the landline",
+      "description": "Phone line is silent; internet still works.",
+      "priority": "low",
+      "status": "open",
+      "customer_id": "C-1022",
+      "element_id": "NE-CAB-112",
+      "assigned_to": null,
+      "opened_at": "2026-12-08T22:00:00+02:00"
+    },
+    {
+      "id": "TCK-0022",
+      "title": "No dial tone on the landline",
+      "description": "Phone line is silent; internet still works.",
+      "priority": "medium",
+      "status": "open",
+      "customer_id": "C-1002",
+      "element_id": "NE-OLT-31",
+      "assigned_to": null,
+      "opened_at": "2026-12-13T07:00:00+02:00"
+    },
+    {
+      "id": "TCK-0023",
+      "title": "No dial tone on the landline",
+      "description": "Phone line is silent; internet still works.",
+      "priority": "medium",
+      "status": "open",
+      "customer_id": "C-1035",
+      "element_id": "NE-CAB-301",
+      "assigned_to": null,
+      "opened_at": "2026-12-11T00:00:00+02:00"
+    },
+    {
+      "id": "TCK-0024",
+      "title": "Very slow speeds",
+      "description": "Speed tests show 8 Mbps instead of the plan speed.",
+      "priority": "medium",
+      "status": "resolved",
+      "customer_id": "C-1026",
+      "element_id": "NE-CAB-112",
+      "assigned_to": "T-01",
+      "opened_at": "2026-12-08T09:00:00+02:00"
+    },
+    {
+      "id": "TCK-0025",
+      "title": "No internet connection",
+      "description": "Router shows a red LOS light; no service since 12:00.",
+      "priority": "high",
+      "status": "open",
+      "customer_id": "C-1037",
+      "element_id": "NE-CAB-301",
+      "assigned_to": null,
+      "opened_at": "2026-12-06T12:00:00+02:00"
+    },
+    {
+      "id": "TCK-0026",
+      "title": "Very slow speeds",
+      "description": "Speed tests show 14 Mbps instead of the plan speed.",
+      "priority": "critical",
+      "status": "open",
+      "customer_id": "C-1025",
+      "element_id": "NE-OLT-11",
+      "assigned_to": "T-05",
+      "opened_at": "2026-12-08T12:00:00+02:00"
+    },
+    {
+      "id": "TCK-0027",
+      "title": "No dial tone on the landline",
+      "description": "Phone line is silent; internet still works.",
+      "priority": "high",
+      "status": "resolved",
+      "customer_id": "C-1017",
+      "element_id": "NE-CAB-245",
+      "assigned_to": "T-06",
+      "opened_at": "2026-12-13T04:00:00+02:00"
+    },
+    {
+      "id": "TCK-0028",
+      "title": "No internet connection",
+      "description": "Router shows a red LOS light; no service since 17:00.",
+      "priority": "high",
+      "status": "resolved",
+      "customer_id": "C-1005",
+      "element_id": "NE-CAB-245",
+      "assigned_to": "T-02",
+      "opened_at": "2026-12-10T17:00:00+02:00"
+    },
+    {
+      "id": "TCK-0029",
+      "title": "No internet connection",
+      "description": "Router shows a red LOS light; no service since 08:00.",
+      "priority": "medium",
+      "status": "open",
+      "customer_id": "C-1031",
+      "element_id": "NE-CAB-112",
+      "assigned_to": null,
+      "opened_at": "2026-12-07T08:00:00+02:00"
+    },
+    {
+      "id": "TCK-0030",
+      "title": "Router keeps rebooting",
+      "description": "Router restarts by itself roughly every 5 minutes.",
+      "priority": "high",
+      "status": "resolved",
+      "customer_id": "C-1039",
+      "element_id": "NE-CAB-112",
+      "assigned_to": "T-01",
+      "opened_at": "2026-12-12T03:00:00+02:00"
+    },
+    {
+      "id": "TCK-0031",
+      "title": "No dial tone on the landline",
+      "description": "Phone line is silent; internet still works.",
+      "priority": "high",
+      "status": "in_progress",
+      "customer_id": "C-1020",
+      "element_id": "NE-OLT-21",
+      "assigned_to": "T-02",
+      "opened_at": "2026-12-11T06:00:00+02:00"
+    },
+    {
+      "id": "TCK-0032",
+      "title": "TV service freezing",
+      "description": "IPTV picture freezes several times an hour.",
+      "priority": "critical",
+      "status": "in_progress",
+      "customer_id": "C-1020",
+      "element_id": "NE-CAB-245",
+      "assigned_to": "T-06",
+      "opened_at": "2026-12-12T22:00:00+02:00"
+    },
+    {
+      "id": "TCK-0033",
+      "title": "No dial tone on the landline",
+      "description": "Phone line is silent; internet still works.",
+      "priority": "low",
+      "status": "open",
+      "customer_id": "C-1022",
+      "element_id": "NE-OLT-07",
+      "assigned_to": null,
+      "opened_at": "2026-12-08T03:00:00+02:00"
+    },
+    {
+      "id": "TCK-0034",
+      "title": "Very slow speeds",
+      "description": "Speed tests show 9 Mbps instead of the plan speed.",
+      "priority": "medium",
+      "status": "in_progress",
+      "customer_id": "C-1010",
+      "element_id": "NE-OLT-21",
+      "assigned_to": "T-06",
+      "opened_at": "2026-12-07T19:00:00+02:00"
+    },
+    {
+      "id": "TCK-0035",
+      "title": "Connection drops repeatedly",
+      "description": "Line drops every few minutes, worst in the evening.",
+      "priority": "low",
+      "status": "open",
+      "customer_id": "C-1038",
+      "element_id": "NE-OLT-11",
+      "assigned_to": null,
+      "opened_at": "2026-12-10T18:00:00+02:00"
+    },
+    {
+      "id": "TCK-0036",
+      "title": "Connection drops repeatedly",
+      "description": "Line drops every few minutes, worst in the evening.",
+      "priority": "high",
+      "status": "resolved",
+      "customer_id": "C-1037",
+      "element_id": "NE-OLT-31",
+      "assigned_to": "T-07",
+      "opened_at": "2026-12-13T01:00:00+02:00"
+    }
+  ]
 }
