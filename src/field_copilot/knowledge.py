@@ -1,6 +1,6 @@
 """The knowledge base: procedure chunks stored as vectors in PostgreSQL (pgvector)."""
 
-from typing import LiteralString
+from typing import LiteralString, Protocol
 
 import psycopg
 from langchain_core.embeddings import Embeddings
@@ -11,6 +11,9 @@ from field_copilot.embeddings import create_embeddings
 from field_copilot.models import FrozenModel, Role
 from field_copilot.postgres import connect
 from field_copilot.procedures import Chunk, chunk_procedure, load_procedures
+
+MAX_DISTANCE = 0.40
+"""Chunks further than this from the question are too weak to count as a match."""
 
 # vector(384): the number of dimensions must match EMBEDDING_DIMENSIONS.
 KNOWLEDGE_SCHEMA = """
@@ -97,6 +100,34 @@ def search_chunks(
     with conn.cursor(row_factory=class_row(SearchHit)) as cur:
         cur.execute(SEARCH_QUERY, params)
         return cur.fetchall()
+
+
+class KnowledgeBase(Protocol):
+    """Anything that can find procedure chunks for a question, for one role."""
+
+    def search(self, question: str, role: Role) -> list[SearchHit]: ...
+
+
+class PostgresKnowledgeBase:
+    """The knowledge base in PostgreSQL, keeping only matches that are close enough."""
+
+    def __init__(
+        self,
+        conn: psycopg.Connection,
+        embeddings: Embeddings,
+        max_distance: float = MAX_DISTANCE,
+        limit: int = 3,
+    ) -> None:
+        self._conn = conn
+        self._embeddings = embeddings
+        self._max_distance = max_distance
+        self._limit = limit
+
+    def search(self, question: str, role: Role) -> list[SearchHit]:
+        hits = search_chunks(
+            self._conn, self._embeddings, question, role, limit=self._limit
+        )
+        return [hit for hit in hits if hit.distance <= self._max_distance]
 
 
 def main() -> None:

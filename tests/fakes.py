@@ -12,6 +12,8 @@ from langchain_core.outputs import ChatResult
 from pydantic import Field
 
 from field_copilot.embeddings import EMBEDDING_DIMENSIONS
+from field_copilot.knowledge import SearchHit
+from field_copilot.models import Role
 
 
 class FakeToolModel(GenericFakeChatModel):
@@ -57,3 +59,15 @@ class KeywordEmbeddings(Embeddings):
 
     def embed_query(self, text: str) -> list[float]:
         return self._vector(text)
+
+
+class FakeKnowledgeBase:
+    """A fake knowledge base: returns prepared hits and records every search."""
+
+    def __init__(self, hits: list[SearchHit]) -> None:
+        self.hits = hits
+        self.searches: list[tuple[str, Role]] = []
+
+    def search(self, question: str, role: Role) -> list[SearchHit]:
+        self.searches.append((question, role))
+        return self.hits

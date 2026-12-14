@@ -7,6 +7,7 @@ from fakes import KeywordEmbeddings
 from field_copilot.embeddings import EMBEDDING_DIMENSIONS
 from field_copilot.knowledge import (
     KNOWLEDGE_SCHEMA,
+    PostgresKnowledgeBase,
     all_chunks,
     create_knowledge_schema,
     index_chunks,
@@ -77,3 +78,13 @@ def test_indexing_again_replaces_the_old_chunks(conn: psycopg.Connection) -> Non
     count = conn.execute("SELECT count(*) FROM procedure_chunks").fetchone()
 
     assert count == (len(all_chunks()),)
+
+
+def test_knowledge_base_drops_weak_matches(conn: psycopg.Connection) -> None:
+    knowledge = PostgresKnowledgeBase(conn, EMBEDDINGS, max_distance=0.4)
+
+    assert knowledge.search("battery generator", Role.DISPATCHER) == []
+
+    hits = knowledge.search("battery generator", Role.FIELD_TECHNICIAN)
+    assert hits
+    assert all(hit.distance <= 0.4 for hit in hits)
