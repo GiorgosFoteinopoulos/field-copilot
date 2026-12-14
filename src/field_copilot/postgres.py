@@ -3,9 +3,12 @@
 from typing import LiteralString
 
 import psycopg
-from psycopg.rows import class_row
+from langgraph.checkpoint.postgres import PostgresSaver
+from psycopg.rows import DictRow, class_row, dict_row
+from psycopg_pool import ConnectionPool
 from pydantic import BaseModel
 
+from field_copilot.agent import create_serializer
 from field_copilot.config import get_settings
 from field_copilot.models import (
     Customer,
@@ -58,6 +61,25 @@ CREATE TABLE IF NOT EXISTS tickets (
 def connect(database_url: str) -> psycopg.Connection:
     """Open a connection that commits every statement on its own."""
     return psycopg.connect(database_url, autocommit=True)
+
+
+def create_pool(database_url: str) -> ConnectionPool[psycopg.Connection[DictRow]]:
+    """A pool of connections, set up the way LangGraph's Postgres checkpointer needs."""
+    return ConnectionPool(
+        database_url,
+        connection_class=psycopg.Connection[DictRow],
+        kwargs={"autocommit": True, "prepare_threshold": 0, "row_factory": dict_row},
+        open=True,
+    )
+
+
+def create_postgres_checkpointer(
+    pool: ConnectionPool[psycopg.Connection[DictRow]],
+) -> PostgresSaver:
+    """A checkpointer that stores conversations in PostgreSQL tables."""
+    checkpointer = PostgresSaver(pool, serde=create_serializer())
+    checkpointer.setup()
+    return checkpointer
 
 
 def create_schema(conn: psycopg.Connection) -> None:

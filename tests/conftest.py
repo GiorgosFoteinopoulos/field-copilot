@@ -1,5 +1,7 @@
+import os
 from pathlib import Path
 
+import psycopg
 import pytest
 
 from field_copilot.repository import InMemoryRepository
@@ -17,3 +19,17 @@ def seed() -> SeedData:
 @pytest.fixture
 def repo(seed: SeedData) -> InMemoryRepository:
     return InMemoryRepository(seed)
+
+
+@pytest.fixture
+def test_database_url() -> str:
+    """The test database's URL. Skips the test if PostgreSQL is not running."""
+    url = os.environ.get(
+        "TEST_DATABASE_URL",
+        "postgresql://field_copilot:field_copilot@localhost:5433/field_copilot_test",
+    )
+    try:
+        psycopg.connect(url).close()
+    except psycopg.OperationalError:
+        pytest.skip("PostgreSQL test database is not running")
+    return url

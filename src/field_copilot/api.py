@@ -1,11 +1,12 @@
 """The HTTP API: the same rules as the agent, reached over HTTP instead of a terminal."""
 
 import json
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Callable, Iterator
+from contextlib import asynccontextmanager
 from functools import lru_cache
 from typing import Annotated, Any
 
-from fastapi import Depends, FastAPI, Header, HTTPException, status
+from fastapi import Depends, FastAPI, Header, HTTPException, Request, status
 from fastapi.responses import StreamingResponse
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, HumanMessage
@@ -20,14 +21,33 @@ from field_copilot.agent import build_agent, create_memory_checkpointer
 from field_copilot.config import get_settings
 from field_copilot.llm import create_chat_model
 from field_copilot.models import Technician, Ticket
-from field_copilot.postgres import PostgresRepository, connect
+from field_copilot.postgres import (
+    PostgresRepository,
+    connect,
+    create_pool,
+    create_postgres_checkpointer,
+)
 from field_copilot.repository import FieldRepository, InMemoryRepository
 from field_copilot.seed import load_seed
 from field_copilot.services import RecordNotFoundError, TicketContext
 from field_copilot.tools import TOOLS_NEEDING_APPROVAL, build_tools
 from field_copilot.understanding import QuestionAnalysis, analyse_question
 
-app = FastAPI(title="Field Copilot")
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    """Runs once: set up shared resources at startup, clean them up at shutdown."""
+    database_url = get_settings().database_url
+    if database_url is None:
+        app.state.checkpointer = create_memory_checkpointer()
+        yield
+        return
+    with create_pool(database_url) as pool:
+        app.state.checkpointer = create_postgres_checkpointer(pool)
+        yield
+
+
+app = FastAPI(title="Field Copilot", lifespan=lifespan)
 
 
 # ---------- Request and response models ----------
@@ -68,10 +88,9 @@ def get_repository() -> FieldRepository:
     return PostgresRepository(connect(database_url))
 
 
-@lru_cache
-def get_checkpointer() -> BaseCheckpointSaver:
-    """One shared conversation store for the whole running application."""
-    return create_memory_checkpointer()
+def get_checkpointer(request: Request) -> BaseCheckpointSaver:
+    """The conversation store created at startup by the lifespan function."""
+    return request.app.state.checkpointer
 
 
 @lru_cache
@@ -159,12 +178,12 @@ def sse(event: str, data: dict[str, Any]) -> str:
     return f"event: {event}\ndata: {json.dumps(data)}\n\n"
 
 
-async def stream_events(
+def stream_events(
     agent: CompiledStateGraph, message: str, config: RunnableConfig
-) -> AsyncIterator[str]:
+) -> Iterator[str]:
     """Run the agent and yield its answer as server-sent events, piece by piece."""
     inputs = {"messages": [HumanMessage(message)]}
-    async for mode, chunk in agent.astream(
+    for mode, chunk in agent.stream(
         inputs, config, stream_mode=["messages", "updates"]
     ):
         if mode == "messages" and isinstance(chunk, tuple):
@@ -239,13 +258,12 @@ def approve_action(
 
 
 @app.post("/chat/stream")
-async def chat_stream(
+def chat_stream(
     request: ChatRequest, user: CurrentUser, agent: AgentDep
 ) -> StreamingResponse:
     """Like POST /chat, but the answer arrives piece by piece as server-sent events."""
     config = thread_config(user, request.conversation_id)
-    state = await agent.aget_state(config)
-    if "approve" in state.next:
+    if is_waiting_for_approval(agent, config):
         raise HTTPException(
             status.HTTP_409_CONFLICT, "Approve or reject the pending action first."
         )

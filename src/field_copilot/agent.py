@@ -13,8 +13,6 @@ from langchain_core.messages import (
 )
 from langchain_core.tools import BaseTool
 from langgraph.checkpoint.base import BaseCheckpointSaver
-from langgraph.checkpoint.memory import InMemorySaver
-from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.message import add_messages
 from langgraph.graph.state import CompiledStateGraph
@@ -35,12 +33,16 @@ STATE_TYPES_ALLOWED_IN_CHECKPOINTS = [
 ]
 
 
-def create_memory_checkpointer() -> InMemorySaver:
-    """A checkpointer that keeps conversations in memory until the program stops."""
-    serializer = JsonPlusSerializer(
+def create_serializer() -> JsonPlusSerializer:
+    """How checkpointers turn our state into bytes, with our own types allowed."""
+    return JsonPlusSerializer(
         allowed_msgpack_modules=STATE_TYPES_ALLOWED_IN_CHECKPOINTS
     )
-    return InMemorySaver(serde=serializer)
+
+
+def create_memory_checkpointer() -> InMemorySaver:
+    """A checkpointer that keeps conversations in memory until the program stops."""
+    return InMemorySaver(serde=create_serializer())
 
 
 def describe_conversation(messages: list[AnyMessage], max_lines: int = 6) -> str:
