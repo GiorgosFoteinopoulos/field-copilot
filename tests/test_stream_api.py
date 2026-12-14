@@ -13,6 +13,7 @@ from field_copilot.api import (
     get_analyse,
     get_chat_model,
     get_checkpointer,
+    get_knowledge_base,
     get_repository,
 )
 from field_copilot.repository import InMemoryRepository
@@ -47,6 +48,7 @@ def client(
     app.dependency_overrides[get_repository] = lambda: repo
     app.dependency_overrides[get_chat_model] = lambda: model
     app.dependency_overrides[get_checkpointer] = lambda: checkpointer
+    app.dependency_overrides[get_knowledge_base] = lambda: None
     app.dependency_overrides[get_analyse] = lambda: lambda q, c: analysis[0]
     yield TestClient(app)
     app.dependency_overrides.clear()

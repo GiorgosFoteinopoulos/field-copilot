@@ -12,7 +12,8 @@ SYSTEM_PROMPT = (
     "Ticket ids look like TCK-0001. Do not answer the question itself. "
     "Use the earlier conversation, if given, to understand follow-up questions "
     "such as 'what about the customer?'. A follow-up that is clear in context "
-    "does not need clarification."
+    "does not need clarification. Questions about how to fix or handle a problem "
+    "are procedure questions; they do not need a ticket id."
 )
 
 
@@ -21,6 +22,7 @@ class Intent(StrEnum):
     CUSTOMER_INFO = "customer_info"
     NETWORK_STATUS = "network_status"
     MY_TICKETS = "my_tickets"
+    PROCEDURE = "procedure"
     OTHER = "other"
 
 

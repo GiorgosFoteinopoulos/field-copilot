@@ -19,6 +19,8 @@ from pydantic import BaseModel, Field
 from field_copilot.access import AccessDeniedError, can_view_ticket, view_ticket
 from field_copilot.agent import build_agent, create_memory_checkpointer
 from field_copilot.config import get_settings
+from field_copilot.embeddings import create_embeddings
+from field_copilot.knowledge import KnowledgeBase, PostgresKnowledgeBase
 from field_copilot.llm import create_chat_model
 from field_copilot.models import Technician, Ticket
 from field_copilot.postgres import (
@@ -27,6 +29,7 @@ from field_copilot.postgres import (
     create_pool,
     create_postgres_checkpointer,
 )
+from field_copilot.prompts import assistant_prompt
 from field_copilot.repository import FieldRepository, InMemoryRepository
 from field_copilot.seed import load_seed
 from field_copilot.services import RecordNotFoundError, TicketContext
@@ -88,6 +91,15 @@ def get_repository() -> FieldRepository:
     return PostgresRepository(connect(database_url))
 
 
+@lru_cache
+def get_knowledge_base() -> KnowledgeBase | None:
+    """The procedure knowledge base. It needs PostgreSQL, so none without DATABASE_URL."""
+    database_url = get_settings().database_url
+    if database_url is None:
+        return None
+    return PostgresKnowledgeBase(connect(database_url), create_embeddings())
+
+
 def get_checkpointer(request: Request) -> BaseCheckpointSaver:
     """The conversation store created at startup by the lifespan function."""
     return request.app.state.checkpointer
@@ -123,15 +135,13 @@ def get_agent(
     model: Annotated[BaseChatModel, Depends(get_chat_model)],
     analyse: Annotated[Analyse, Depends(get_analyse)],
     checkpointer: Annotated[BaseCheckpointSaver, Depends(get_checkpointer)],
+    knowledge: Annotated[KnowledgeBase | None, Depends(get_knowledge_base)],
 ) -> CompiledStateGraph:
     """Build the agent for the calling user, with that user's tools."""
     return build_agent(
         model=model,
-        tools=build_tools(repo, user),
-        system_prompt=(
-            f"You assist {user.name}, a {user.role.replace('_', ' ')}. "
-            "Use the tools to look up facts. Never invent ticket data."
-        ),
+        tools=build_tools(repo, user, knowledge),
+        system_prompt=assistant_prompt(user, with_procedures=knowledge is not None),
         analyse=analyse,
         checkpointer=checkpointer,
         needs_approval=TOOLS_NEEDING_APPROVAL,
