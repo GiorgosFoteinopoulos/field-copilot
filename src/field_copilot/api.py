@@ -8,6 +8,7 @@ from typing import Annotated, Any
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request, status
 from fastapi.responses import StreamingResponse
+from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, HumanMessage
 from langchain_core.runnables import RunnableConfig
@@ -34,20 +35,30 @@ from field_copilot.repository import FieldRepository, InMemoryRepository
 from field_copilot.seed import load_seed
 from field_copilot.services import RecordNotFoundError, TicketContext
 from field_copilot.tools import TOOLS_NEEDING_APPROVAL, build_tools
+from field_copilot.tracing import (
+    create_tracing_callbacks,
+    shutdown_tracing,
+    trace_metadata,
+)
 from field_copilot.understanding import QuestionAnalysis, analyse_question
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     """Runs once: set up shared resources at startup, clean them up at shutdown."""
-    database_url = get_settings().database_url
-    if database_url is None:
-        app.state.checkpointer = create_memory_checkpointer()
-        yield
-        return
-    with create_pool(database_url) as pool:
-        app.state.checkpointer = create_postgres_checkpointer(pool)
-        yield
+    settings = get_settings()
+    tracing = bool(get_tracing_callbacks())  # creates the Langfuse client, if any
+    try:
+        if settings.database_url is None:
+            app.state.checkpointer = create_memory_checkpointer()
+            yield
+        else:
+            with create_pool(settings.database_url) as pool:
+                app.state.checkpointer = create_postgres_checkpointer(pool)
+                yield
+    finally:
+        if tracing:
+            shutdown_tracing(settings)
 
 
 app = FastAPI(title="Field Copilot", lifespan=lifespan)
@@ -106,6 +117,12 @@ def get_checkpointer(request: Request) -> BaseCheckpointSaver:
 
 
 @lru_cache
+def get_tracing_callbacks() -> list[BaseCallbackHandler]:
+    """The Langfuse handler, or an empty list when Langfuse is not configured."""
+    return create_tracing_callbacks(get_settings())
+
+
+@lru_cache
 def get_chat_model() -> BaseChatModel:
     return create_chat_model(get_settings())
 
@@ -136,9 +153,10 @@ def get_agent(
     analyse: Annotated[Analyse, Depends(get_analyse)],
     checkpointer: Annotated[BaseCheckpointSaver, Depends(get_checkpointer)],
     knowledge: Annotated[KnowledgeBase | None, Depends(get_knowledge_base)],
+    callbacks: Annotated[list[BaseCallbackHandler], Depends(get_tracing_callbacks)],
 ) -> CompiledStateGraph:
     """Build the agent for the calling user, with that user's tools."""
-    return build_agent(
+    agent = build_agent(
         model=model,
         tools=build_tools(repo, user, knowledge),
         system_prompt=assistant_prompt(user, with_procedures=knowledge is not None),
@@ -146,6 +164,7 @@ def get_agent(
         checkpointer=checkpointer,
         needs_approval=TOOLS_NEEDING_APPROVAL,
     )
+    return agent.with_config({"callbacks": callbacks})
 
 
 AgentDep = Annotated[CompiledStateGraph, Depends(get_agent)]
@@ -155,9 +174,11 @@ AgentDep = Annotated[CompiledStateGraph, Depends(get_agent)]
 
 
 def thread_config(user: Technician, conversation_id: str) -> RunnableConfig:
-    """Each user's conversations live in their own threads."""
+    """Each user's conversations live in their own threads, traced as sessions."""
+    thread_id = f"{user.id}:{conversation_id}"
     return {
-        "configurable": {"thread_id": f"{user.id}:{conversation_id}"},
+        "configurable": {"thread_id": thread_id},
+        "metadata": trace_metadata(user, thread_id),
         "recursion_limit": 10,
     }
 

@@ -17,6 +17,9 @@ class Settings(BaseSettings):
     model_name: str = "claude-haiku-5-5"
     max_tokens: int = 1024
     database_url: str | None = None
+    langfuse_public_key: str | None = None
+    langfuse_secret_key: SecretStr | None = None
+    langfuse_base_url: str = "http://localhost:3000"
 
 
 @lru_cache

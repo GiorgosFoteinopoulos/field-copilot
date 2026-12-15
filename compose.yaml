@@ -22,6 +22,7 @@ services:
     env_file: .env
     environment:
       DATABASE_URL: postgresql://field_copilot:field_copilot@db:5432/field_copilot
+      LANGFUSE_BASE_URL: http://host.docker.internal:3000
     ports:
       - "8000:8000"
     depends_on:

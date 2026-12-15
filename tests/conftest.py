@@ -1,13 +1,28 @@
 import os
+from collections.abc import Iterator
 from pathlib import Path
 
 import psycopg
 import pytest
+from langchain_core.callbacks import BaseCallbackHandler
 
+from field_copilot.api import app, get_tracing_callbacks
 from field_copilot.repository import InMemoryRepository
 from field_copilot.seed import SeedData, load_seed
 
 TEST_DATA_PATH = Path(__file__).resolve().parent / "data" / "seed.json"
+
+
+def no_callbacks() -> list[BaseCallbackHandler]:
+    return []
+
+
+@pytest.fixture(autouse=True)
+def no_tracing() -> Iterator[None]:
+    """Tests never send traces to Langfuse, even when .env holds Langfuse keys."""
+    app.dependency_overrides[get_tracing_callbacks] = no_callbacks
+    yield
+    app.dependency_overrides.pop(get_tracing_callbacks, None)
 
 
 @pytest.fixture
