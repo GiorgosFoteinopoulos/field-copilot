@@ -1,0 +1,16 @@
+# Secrets: never copied into an image.
+.env
+
+# Built inside the image instead.
+.venv
+
+# Not needed to run the API.
+.git
+.github
+.vscode
+.pytest_cache
+.ruff_cache
+**/__pycache__
+tests
+examples
+docker
