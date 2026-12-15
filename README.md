@@ -1,5 +1,7 @@
 # Field Copilot
 
+[![CI](https://github.com/GiorgosFoteinopoulos/field-copilot/actions/workflows/ci.yml/badge.svg)](https://github.com/GiorgosFoteinopoulos/field-copilot/actions/workflows/ci.yml)
+
 A learning project: an LLM agent that helps telecom field technicians on their way to a network fault. It answers questions about the ticket, the customer and the network element, and shows each user only what their role is allowed to see.
 
 Built step by step with Python, Pydantic, LangGraph and FastAPI. All data in this repository is fictional.
