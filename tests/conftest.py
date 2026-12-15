@@ -23,7 +23,11 @@ def repo(seed: SeedData) -> InMemoryRepository:
 
 @pytest.fixture
 def test_database_url() -> str:
-    """The test database's URL. Skips the test if PostgreSQL is not running."""
+    """The test database's URL. Skips the test if PostgreSQL is not running.
+
+    On a CI server (where the CI variable is set) a missing database is an error
+    instead, so the database tests can never be skipped there without anyone noticing.
+    """
     url = os.environ.get(
         "TEST_DATABASE_URL",
         "postgresql://field_copilot:field_copilot@localhost:5433/field_copilot_test",
@@ -31,5 +35,7 @@ def test_database_url() -> str:
     try:
         psycopg.connect(url).close()
     except psycopg.OperationalError:
+        if os.environ.get("CI"):
+            raise
         pytest.skip("PostgreSQL test database is not running")
     return url

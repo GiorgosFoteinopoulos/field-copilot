@@ -1,9 +1,7 @@
 """The same behaviour, checked against every FieldRepository implementation."""
 
-import os
 from collections.abc import Iterator
 
-import psycopg
 import pytest
 
 from field_copilot.models import TicketStatus
@@ -16,11 +14,6 @@ from field_copilot.postgres import (
 from field_copilot.repository import FieldRepository, InMemoryRepository
 from field_copilot.seed import SeedData
 
-TEST_DATABASE_URL = os.environ.get(
-    "TEST_DATABASE_URL",
-    "postgresql://field_copilot:field_copilot@localhost:5433/field_copilot_test",
-)
-
 
 @pytest.fixture(params=["memory", "postgres"])
 def any_repo(
@@ -30,11 +23,8 @@ def any_repo(
         yield InMemoryRepository(seed)
         return
 
-    try:
-        conn = connect(TEST_DATABASE_URL)
-    except psycopg.OperationalError:
-        pytest.skip("PostgreSQL test database is not running")
-    with conn:
+    database_url: str = request.getfixturevalue("test_database_url")
+    with connect(database_url) as conn:
         create_schema(conn)
         load_dataset(conn, seed)
         yield PostgresRepository(conn)
