@@ -1,6 +1,6 @@
 """Tools: Python functions the model may ask us to run."""
 
-from langchain_core.tools import BaseTool, tool
+from langchain_core.tools import BaseTool, ToolException, tool
 
 from field_copilot.access import AccessDeniedError, view_ticket
 from field_copilot.knowledge import KnowledgeBase, SearchHit
@@ -42,7 +42,7 @@ def build_tools(
         try:
             context = view_ticket(repo, user, ticket_id)
         except (RecordNotFoundError, AccessDeniedError) as error:
-            return f"Error: {error}"
+            raise ToolException(f"Error: {error}") from error
         return context.model_dump_json(indent=2)
 
     @tool
@@ -62,10 +62,10 @@ def build_tools(
         try:
             view_ticket(repo, user, ticket_id)
         except (RecordNotFoundError, AccessDeniedError) as error:
-            return f"Error: {error}"
+            raise ToolException(f"Error: {error}") from error
         ticket = repo.update_ticket_status(ticket_id, TicketStatus.RESOLVED)
         if ticket is None:
-            return f"Error: No ticket with id {ticket_id!r}"
+            raise ToolException(f"Error: No ticket with id {ticket_id!r}")
         return f"{ticket.id} is now {ticket.status}."
 
     tools: list[BaseTool] = [get_ticket_details, list_my_tickets, resolve_ticket]
@@ -83,4 +83,6 @@ def build_tools(
 
         tools.append(search_procedures)
 
+    for each_tool in tools:
+        each_tool.handle_tool_error = True
     return tools
