@@ -3,12 +3,27 @@
 from typing import Any
 
 from langchain_core.callbacks import BaseCallbackHandler
-from langfuse import Langfuse, get_client
+from langfuse import Langfuse, get_client, is_default_export_span
 from langfuse.langchain import CallbackHandler
+from opentelemetry.sdk.trace import ReadableSpan
 from opentelemetry.sdk.trace.export import SpanExporter
 
 from field_copilot.config import Settings
 from field_copilot.models import Technician
+
+ANTHROPIC_SDK_SCOPE = "com.anthropic.sdk.python"
+
+
+def should_export_span(span: ReadableSpan) -> bool:
+    """Langfuse's default choice of spans, without the Anthropic SDK's own spans.
+
+    LangChain's handler already records every Claude call. The Anthropic SDK records
+    each call a second time, which would count its tokens and cost twice.
+    """
+    scope = span.instrumentation_scope
+    if scope is not None and scope.name == ANTHROPIC_SDK_SCOPE:
+        return False
+    return is_default_export_span(span)
 
 
 def create_tracing_callbacks(
@@ -27,6 +42,7 @@ def create_tracing_callbacks(
         secret_key=secret_key.get_secret_value(),
         base_url=settings.langfuse_base_url,
         span_exporter=span_exporter,
+        should_export_span=should_export_span,
     )
     return [CallbackHandler(public_key=public_key)]
 
