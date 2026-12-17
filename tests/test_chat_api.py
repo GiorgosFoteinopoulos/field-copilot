@@ -79,6 +79,7 @@ def test_chat_returns_the_reply(client: TestClient, model: CountingFakeModel) ->
         "conversation_id": "c1",
         "reply": "Hello.",
         "pending_actions": [],
+        "trace_id": None,
     }
 
 

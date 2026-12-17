@@ -2,7 +2,7 @@
 
 from functools import lru_cache
 
-from pydantic import SecretStr
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -20,6 +20,18 @@ class Settings(BaseSettings):
     langfuse_public_key: str | None = None
     langfuse_secret_key: SecretStr | None = None
     langfuse_base_url: str = "http://localhost:3000"
+    environment: str = Field(
+        default="development", max_length=40, pattern=r"^[a-z0-9_-]+$"
+    )
+    release: str | None = None
+
+    @field_validator("environment")
+    @classmethod
+    def not_reserved(cls, value: str) -> str:
+        """Langfuse keeps environment names starting with 'langfuse' for itself."""
+        if value.startswith("langfuse"):
+            raise ValueError("must not start with 'langfuse'")
+        return value
 
 
 @lru_cache

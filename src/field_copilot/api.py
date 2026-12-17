@@ -8,7 +8,6 @@ from typing import Annotated, Any
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request, status
 from fastapi.responses import StreamingResponse
-from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, HumanMessage
 from langchain_core.runnables import RunnableConfig
@@ -35,11 +34,7 @@ from field_copilot.repository import FieldRepository, InMemoryRepository
 from field_copilot.seed import load_seed
 from field_copilot.services import RecordNotFoundError, TicketContext
 from field_copilot.tools import TOOLS_NEEDING_APPROVAL, build_tools
-from field_copilot.tracing import (
-    create_tracing_callbacks,
-    shutdown_tracing,
-    trace_metadata,
-)
+from field_copilot.tracing import Tracing, create_tracing, trace_metadata
 from field_copilot.understanding import QuestionAnalysis, analyse_question
 
 
@@ -47,7 +42,7 @@ from field_copilot.understanding import QuestionAnalysis, analyse_question
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     """Runs once: set up shared resources at startup, clean them up at shutdown."""
     settings = get_settings()
-    tracing = bool(get_tracing_callbacks())  # creates the Langfuse client, if any
+    tracing = get_tracing()  # connects to Langfuse at startup, if configured
     try:
         if settings.database_url is None:
             app.state.checkpointer = create_memory_checkpointer()
@@ -57,8 +52,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                 app.state.checkpointer = create_postgres_checkpointer(pool)
                 yield
     finally:
-        if tracing:
-            shutdown_tracing(settings)
+        if tracing is not None:
+            tracing.shutdown()
 
 
 app = FastAPI(title="Field Copilot", lifespan=lifespan)
@@ -86,6 +81,13 @@ class ChatResponse(BaseModel):
     conversation_id: str
     reply: str | None
     pending_actions: list[PendingAction] = Field(default_factory=list)
+    trace_id: str | None = None
+
+
+class FeedbackRequest(BaseModel):
+    trace_id: str = Field(pattern=r"^[0-9a-f]{32}$")
+    helpful: bool
+    comment: str | None = Field(default=None, max_length=1000)
 
 
 # ---------- Dependencies ----------
@@ -117,9 +119,9 @@ def get_checkpointer(request: Request) -> BaseCheckpointSaver:
 
 
 @lru_cache
-def get_tracing_callbacks() -> list[BaseCallbackHandler]:
-    """The Langfuse handler, or an empty list when Langfuse is not configured."""
-    return create_tracing_callbacks(get_settings())
+def get_tracing() -> Tracing | None:
+    """The connection to Langfuse, or None when Langfuse is not configured."""
+    return create_tracing(get_settings())
 
 
 @lru_cache
@@ -153,10 +155,9 @@ def get_agent(
     analyse: Annotated[Analyse, Depends(get_analyse)],
     checkpointer: Annotated[BaseCheckpointSaver, Depends(get_checkpointer)],
     knowledge: Annotated[KnowledgeBase | None, Depends(get_knowledge_base)],
-    callbacks: Annotated[list[BaseCallbackHandler], Depends(get_tracing_callbacks)],
 ) -> CompiledStateGraph:
     """Build the agent for the calling user, with that user's tools."""
-    agent = build_agent(
+    return build_agent(
         model=model,
         tools=build_tools(repo, user, knowledge),
         system_prompt=assistant_prompt(user, with_procedures=knowledge is not None),
@@ -164,10 +165,10 @@ def get_agent(
         checkpointer=checkpointer,
         needs_approval=TOOLS_NEEDING_APPROVAL,
     )
-    return agent.with_config({"callbacks": callbacks})
 
 
 AgentDep = Annotated[CompiledStateGraph, Depends(get_agent)]
+TracingDep = Annotated[Tracing | None, Depends(get_tracing)]
 
 
 # ---------- Helpers ----------
@@ -183,21 +184,38 @@ def thread_config(user: Technician, conversation_id: str) -> RunnableConfig:
     }
 
 
+def traced(
+    config: RunnableConfig, tracing: Tracing | None
+) -> tuple[RunnableConfig, str | None]:
+    """The config for one run, recorded in Langfuse under a new trace id if tracing."""
+    if tracing is None:
+        return config, None
+    trace_id = tracing.new_trace_id()
+    return {**config, "callbacks": tracing.callbacks(trace_id)}, trace_id
+
+
 def is_waiting_for_approval(agent: CompiledStateGraph, config: RunnableConfig) -> bool:
     return "approve" in agent.get_state(config).next
 
 
-def to_response(conversation_id: str, result: dict[str, Any]) -> ChatResponse:
+def to_response(
+    conversation_id: str, result: dict[str, Any], trace_id: str | None
+) -> ChatResponse:
     interrupts = result.get("__interrupt__")
     if interrupts:
         actions = [
             PendingAction.model_validate(a) for a in interrupts[0].value["actions"]
         ]
         return ChatResponse(
-            conversation_id=conversation_id, reply=None, pending_actions=actions
+            conversation_id=conversation_id,
+            reply=None,
+            pending_actions=actions,
+            trace_id=trace_id,
         )
     return ChatResponse(
-        conversation_id=conversation_id, reply=result["messages"][-1].text
+        conversation_id=conversation_id,
+        reply=result["messages"][-1].text,
+        trace_id=trace_id,
     )
 
 
@@ -210,7 +228,10 @@ def sse(event: str, data: dict[str, Any]) -> str:
 
 
 def stream_events(
-    agent: CompiledStateGraph, message: str, config: RunnableConfig
+    agent: CompiledStateGraph,
+    message: str,
+    config: RunnableConfig,
+    trace_id: str | None,
 ) -> Iterator[str]:
     """Run the agent and yield its answer as server-sent events, piece by piece."""
     inputs = {"messages": [HumanMessage(message)]}
@@ -228,7 +249,7 @@ def stream_events(
         elif mode == "updates" and isinstance(chunk, dict) and "__interrupt__" in chunk:
             interrupts = chunk["__interrupt__"]
             yield sse("pending", {"actions": interrupts[0].value["actions"]})
-    yield sse("done", {})
+    yield sse("done", {} if trace_id is None else {"trace_id": trace_id})
 
 
 # ---------- Endpoints ----------
@@ -263,20 +284,23 @@ def read_ticket(
 
 
 @app.post("/chat")
-def chat(request: ChatRequest, user: CurrentUser, agent: AgentDep) -> ChatResponse:
+def chat(
+    request: ChatRequest, user: CurrentUser, agent: AgentDep, tracing: TracingDep
+) -> ChatResponse:
     """Send a message. The reply is empty when an action waits for approval."""
     config = thread_config(user, request.conversation_id)
     if is_waiting_for_approval(agent, config):
         raise HTTPException(
             status.HTTP_409_CONFLICT, "Approve or reject the pending action first."
         )
-    result = agent.invoke({"messages": [HumanMessage(request.message)]}, config)
-    return to_response(request.conversation_id, result)
+    run_config, trace_id = traced(config, tracing)
+    result = agent.invoke({"messages": [HumanMessage(request.message)]}, run_config)
+    return to_response(request.conversation_id, result, trace_id)
 
 
 @app.post("/chat/approval")
 def approve_action(
-    request: ApprovalRequest, user: CurrentUser, agent: AgentDep
+    request: ApprovalRequest, user: CurrentUser, agent: AgentDep, tracing: TracingDep
 ) -> ChatResponse:
     """Approve or reject the action the agent is waiting on."""
     config = thread_config(user, request.conversation_id)
@@ -284,13 +308,14 @@ def approve_action(
         raise HTTPException(
             status.HTTP_409_CONFLICT, "No action is waiting for approval."
         )
-    result = agent.invoke(Command(resume=request.approved), config)
-    return to_response(request.conversation_id, result)
+    run_config, trace_id = traced(config, tracing)
+    result = agent.invoke(Command(resume=request.approved), run_config)
+    return to_response(request.conversation_id, result, trace_id)
 
 
 @app.post("/chat/stream")
 def chat_stream(
-    request: ChatRequest, user: CurrentUser, agent: AgentDep
+    request: ChatRequest, user: CurrentUser, agent: AgentDep, tracing: TracingDep
 ) -> StreamingResponse:
     """Like POST /chat, but the answer arrives piece by piece as server-sent events."""
     config = thread_config(user, request.conversation_id)
@@ -298,7 +323,20 @@ def chat_stream(
         raise HTTPException(
             status.HTTP_409_CONFLICT, "Approve or reject the pending action first."
         )
+    run_config, trace_id = traced(config, tracing)
     return StreamingResponse(
-        stream_events(agent, request.message, config),
+        stream_events(agent, request.message, run_config, trace_id),
         media_type="text/event-stream",
     )
+
+
+@app.post("/chat/feedback", status_code=status.HTTP_204_NO_CONTENT)
+def give_feedback(
+    request: FeedbackRequest, user: CurrentUser, tracing: TracingDep
+) -> None:
+    """Thumbs up or down for one answer, given by the trace_id it came with."""
+    if tracing is None:
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE, "Feedback needs tracing (Langfuse)."
+        )
+    tracing.record_feedback(request.trace_id, user, request.helpful, request.comment)
