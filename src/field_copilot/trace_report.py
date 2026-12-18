@@ -1,0 +1,166 @@
+"""Report how many model and tool calls each traced question used, from Langfuse.
+
+Reads recent observations through Langfuse's API, groups them by trace, and flags
+traces that used more model calls than their kind of question should need, called
+the same tool twice with the same input, or contain an error.
+
+Run it with:  uv run python -m field_copilot.trace_report --hours 24
+"""
+
+import argparse
+import json
+from collections import Counter, defaultdict
+from collections.abc import Iterable
+from dataclasses import dataclass, field
+from datetime import UTC, datetime, timedelta
+
+from langfuse import Langfuse
+from langfuse.api.commons.types.observation_v2 import ObservationV2
+
+from field_copilot.config import get_settings
+
+DEFAULT_BUDGET = 3
+"""Model calls a question should need: the analysis, choosing a tool, the answer."""
+
+BUDGET_BY_INTENT = {"other": 2}
+"""Questions that usually need no tool: the analysis and the answer."""
+
+
+@dataclass
+class TraceSummary:
+    """What one traced question cost, in calls, tokens, money and time."""
+
+    trace_id: str
+    started: datetime
+    intent: str = "unknown"
+    model_calls: int = 0
+    tool_calls: list[tuple[str, str]] = field(default_factory=list)
+    input_tokens: int = 0
+    output_tokens: int = 0
+    cost: float = 0.0
+    seconds: float = 0.0
+    errors: int = 0
+
+    @property
+    def budget(self) -> int:
+        return BUDGET_BY_INTENT.get(self.intent, DEFAULT_BUDGET)
+
+    @property
+    def repeated_tools(self) -> list[str]:
+        """Tools called more than once with exactly the same input."""
+        counts = Counter(self.tool_calls)
+        return sorted({name for (name, _), n in counts.items() if n > 1})
+
+    @property
+    def problems(self) -> list[str]:
+        found = []
+        if self.model_calls > self.budget:
+            found.append(f"{self.model_calls} model calls (budget {self.budget})")
+        if self.repeated_tools:
+            found.append("repeated: " + ", ".join(self.repeated_tools))
+        if self.errors:
+            found.append(f"{self.errors} error(s)")
+        return found
+
+
+def intent_of(output: object) -> str:
+    """The intent the understand step decided, read from its recorded output."""
+    try:
+        return json.loads(str(output))["analysis"]["intent"]
+    except (ValueError, KeyError, TypeError):
+        return "unknown"
+
+
+def summarise(observations: Iterable[ObservationV2]) -> list[TraceSummary]:
+    """One summary per trace, newest first."""
+    by_trace: dict[str, list[ObservationV2]] = defaultdict(list)
+    for observation in observations:
+        if observation.trace_id is not None:
+            by_trace[observation.trace_id].append(observation)
+
+    summaries = []
+    for trace_id, steps in by_trace.items():
+        summary = TraceSummary(
+            trace_id=trace_id, started=min(step.start_time for step in steps)
+        )
+        for step in steps:
+            if step.name == "understand":
+                summary.intent = intent_of(step.output)
+            if step.is_root_observation:
+                summary.seconds = step.latency or 0.0
+            if step.level == "ERROR":
+                summary.errors += 1
+            if step.type == "GENERATION":
+                summary.model_calls += 1
+                usage = step.usage_details or {}
+                summary.input_tokens += usage.get("input", 0)
+                summary.output_tokens += usage.get("output", 0)
+                summary.cost += step.total_cost or 0.0
+            elif step.type == "TOOL":
+                summary.tool_calls.append((step.name or "?", str(step.input)))
+        summaries.append(summary)
+    return sorted(summaries, key=lambda s: s.started, reverse=True)
+
+
+def fetch_observations(
+    client: Langfuse, since: datetime, environment: str | None
+) -> list[ObservationV2]:
+    """Every observation since the given time, page by page."""
+    observations: list[ObservationV2] = []
+    cursor: str | None = None
+    while True:
+        page = client.api.observations.get_many(
+            fields="basic,io,usage,metrics",
+            from_start_time=since,
+            environment=environment,
+            limit=1000,
+            cursor=cursor,
+        )
+        observations.extend(page.data)
+        cursor = page.meta.cursor
+        if cursor is None:
+            return observations
+
+
+def print_report(summaries: list[TraceSummary]) -> None:
+    print(
+        f"{'started':16}  {'intent':15} {'model':>5} {'tools':>5} "
+        f"{'in tok':>7} {'out tok':>7} {'cost $':>9} {'sec':>5}  problems"
+    )
+    for s in summaries:
+        print(
+            f"{s.started.astimezone():%Y-%m-%d %H:%M}  {s.intent:15} {s.model_calls:5} "
+            f"{len(s.tool_calls):5} {s.input_tokens:7} {s.output_tokens:7} "
+            f"{s.cost:9.5f} {s.seconds:5.1f}  {'; '.join(s.problems)}"
+        )
+    flagged = [s for s in summaries if s.problems]
+    print(f"\n{len(summaries)} traces, {len(flagged)} with problems.")
+    if flagged:
+        print("Open the flagged ones in Langfuse (Filters > Trace ID):")
+        for s in flagged:
+            print(f"  {s.trace_id}  {'; '.join(s.problems)}")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(
+        description="Report model and tool calls per traced question."
+    )
+    parser.add_argument("--hours", type=float, default=24, help="how far back")
+    parser.add_argument("--environment", help="only this environment, e.g. docker")
+    args = parser.parse_args()
+
+    settings = get_settings()
+    if settings.langfuse_public_key is None or settings.langfuse_secret_key is None:
+        raise SystemExit("Set the LANGFUSE_* keys in .env first.")
+    client = Langfuse(
+        public_key=settings.langfuse_public_key,
+        secret_key=settings.langfuse_secret_key.get_secret_value(),
+        base_url=settings.langfuse_base_url,
+        tracing_enabled=False,
+    )
+    since = datetime.now(UTC) - timedelta(hours=args.hours)
+    print_report(summarise(fetch_observations(client, since, args.environment)))
+
+
+if __name__ == "__main__":
+    main()
