@@ -11,6 +11,7 @@ from opentelemetry.sdk.trace import ReadableSpan
 from opentelemetry.sdk.trace.export import SpanExporter
 
 from field_copilot.config import Settings
+from field_copilot.masking import mask_spans, mask_text
 from field_copilot.models import Technician
 
 ANTHROPIC_SDK_SCOPE = "com.anthropic.sdk.python"
@@ -73,7 +74,7 @@ class Tracing:
             value=1 if helpful else 0,
             data_type="BOOLEAN",
             trace_id=trace_id,
-            comment=comment,
+            comment=None if comment is None else mask_text(comment),
             metadata={"user_id": user.id},
         )
 
@@ -101,6 +102,7 @@ def create_tracing(
         release=settings.release or detect_release(),
         span_exporter=span_exporter,
         should_export_span=should_export_span,
+        mask_otel_spans=mask_spans,
     )
     return Tracing(public_key)
 
