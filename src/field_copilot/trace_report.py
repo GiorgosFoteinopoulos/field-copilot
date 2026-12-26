@@ -122,6 +122,19 @@ def fetch_observations(
             return observations
 
 
+def create_api_client() -> Langfuse:
+    """A client that only talks to Langfuse's API and records no traces itself."""
+    settings = get_settings()
+    if settings.langfuse_public_key is None or settings.langfuse_secret_key is None:
+        raise SystemExit("Set the LANGFUSE_* keys in .env first.")
+    return Langfuse(
+        public_key=settings.langfuse_public_key,
+        secret_key=settings.langfuse_secret_key.get_secret_value(),
+        base_url=settings.langfuse_base_url,
+        tracing_enabled=False,
+    )
+
+
 def print_report(summaries: list[TraceSummary]) -> None:
     print(
         f"{'started':16}  {'intent':15} {'model':>5} {'tools':>5} "
@@ -149,15 +162,7 @@ def main() -> None:
     parser.add_argument("--environment", help="only this environment, e.g. docker")
     args = parser.parse_args()
 
-    settings = get_settings()
-    if settings.langfuse_public_key is None or settings.langfuse_secret_key is None:
-        raise SystemExit("Set the LANGFUSE_* keys in .env first.")
-    client = Langfuse(
-        public_key=settings.langfuse_public_key,
-        secret_key=settings.langfuse_secret_key.get_secret_value(),
-        base_url=settings.langfuse_base_url,
-        tracing_enabled=False,
-    )
+    client = create_api_client()
     since = datetime.now(UTC) - timedelta(hours=args.hours)
     print_report(summarise(fetch_observations(client, since, args.environment)))
 
