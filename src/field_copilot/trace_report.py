@@ -18,6 +18,7 @@ from langfuse import Langfuse
 from langfuse.api.commons.types.observation_v2 import ObservationV2
 
 from field_copilot.config import get_settings
+from field_copilot.token_usage import TokenUsage, read_usage, unknown_keys
 
 DEFAULT_BUDGET = 3
 """Model calls a question should need: the analysis, choosing a tool, the answer."""
@@ -35,8 +36,8 @@ class TraceSummary:
     intent: str = "unknown"
     model_calls: int = 0
     tool_calls: list[tuple[str, str]] = field(default_factory=list)
-    input_tokens: int = 0
-    output_tokens: int = 0
+    tokens: TokenUsage = field(default_factory=TokenUsage)
+    uncounted: set[str] = field(default_factory=set)
     cost: float = 0.0
     seconds: float = 0.0
     errors: int = 0
@@ -92,9 +93,8 @@ def summarise(observations: Iterable[ObservationV2]) -> list[TraceSummary]:
                 summary.errors += 1
             if step.type == "GENERATION":
                 summary.model_calls += 1
-                usage = step.usage_details or {}
-                summary.input_tokens += usage.get("input", 0)
-                summary.output_tokens += usage.get("output", 0)
+                summary.tokens += read_usage(step.usage_details)
+                summary.uncounted |= unknown_keys(step.usage_details)
                 summary.cost += step.total_cost or 0.0
             elif step.type == "TOOL":
                 summary.tool_calls.append((step.name or "?", str(step.input)))
@@ -138,12 +138,14 @@ def create_api_client() -> Langfuse:
 def print_report(summaries: list[TraceSummary]) -> None:
     print(
         f"{'started':16}  {'intent':15} {'model':>5} {'tools':>5} "
-        f"{'in tok':>7} {'out tok':>7} {'cost $':>9} {'sec':>5}  problems"
+        f"{'in tok':>7} {'c.read':>7} {'c.write':>7} {'out tok':>7} "
+        f"{'cost $':>9} {'sec':>5}  problems"
     )
     for s in summaries:
         print(
             f"{s.started.astimezone():%Y-%m-%d %H:%M}  {s.intent:15} {s.model_calls:5} "
-            f"{len(s.tool_calls):5} {s.input_tokens:7} {s.output_tokens:7} "
+            f"{len(s.tool_calls):5} {s.tokens.input:7} {s.tokens.cache_read:7} "
+            f"{s.tokens.cache_write:7} {s.tokens.output:7} "
             f"{s.cost:9.5f} {s.seconds:5.1f}  {'; '.join(s.problems)}"
         )
     flagged = [s for s in summaries if s.problems]
@@ -152,6 +154,10 @@ def print_report(summaries: list[TraceSummary]) -> None:
         print("Open the flagged ones in Langfuse (Filters > Trace ID):")
         for s in flagged:
             print(f"  {s.trace_id}  {'; '.join(s.problems)}")
+    uncounted = {name for s in summaries for name in s.uncounted}
+    if uncounted:
+        print("\nWarning: token kinds this report does not count yet:")
+        print(f"  {', '.join(sorted(uncounted))}")
 
 
 def main() -> None:

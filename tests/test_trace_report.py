@@ -2,13 +2,20 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 from unittest.mock import MagicMock
 
+import pytest
 from langfuse.api.commons.types.observation_v2 import ObservationV2
 from langfuse.api.observations.types.observations_v2meta import ObservationsV2Meta
 from langfuse.api.observations.types.observations_v2response import (
     ObservationsV2Response,
 )
 
-from field_copilot.trace_report import fetch_observations, intent_of, summarise
+from field_copilot.token_usage import TokenUsage
+from field_copilot.trace_report import (
+    fetch_observations,
+    intent_of,
+    print_report,
+    summarise,
+)
 
 START = datetime(2026, 12, 17, 20, 0, tzinfo=UTC)
 TICKET = '{"analysis": {"intent": "ticket_details", "ticket_id": "TCK-0001"}}'
@@ -54,8 +61,7 @@ def test_a_normal_question_is_summarised_without_problems() -> None:
 
     assert summary.intent == "ticket_details"
     assert summary.model_calls == 3
-    assert summary.input_tokens == 600
-    assert summary.output_tokens == 30
+    assert summary.tokens == TokenUsage(fresh_input=600, output=30)
     assert summary.seconds == 2.5
     assert summary.problems == []
 
@@ -98,6 +104,19 @@ def test_an_unreadable_understand_output_means_an_unknown_intent() -> None:
     assert intent_of(None) == "unknown"
     assert intent_of("not json") == "unknown"
     assert intent_of('{"other": 1}') == "unknown"
+
+
+def test_the_report_shows_cached_tokens_and_warns_about_unknown_kinds(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    usage = {"input": 100, "cache_read_input_tokens": 1400, "input_audio": 7}
+    cached = step("t1", "GENERATION", "answer-question", usage_details=usage)
+
+    print_report(summarise([cached]))
+
+    printed = capsys.readouterr().out
+    assert "   1500    1400       0       0" in printed
+    assert "does not count yet:\n  input_audio" in printed
 
 
 def test_every_page_is_fetched() -> None:
