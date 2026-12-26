@@ -48,6 +48,11 @@ class TokenUsage:
         """Everything Claude had to read, whether it came from the cache or not."""
         return self.fresh_input + self.cache_read + self.cache_write
 
+    @property
+    def cached_share(self) -> float:
+        """The part of the input that came from the cache, from 0.0 to 1.0."""
+        return self.cache_read / self.input if self.input else 0.0
+
     def __add__(self, other: "TokenUsage") -> "TokenUsage":
         return TokenUsage(
             fresh_input=self.fresh_input + other.fresh_input,

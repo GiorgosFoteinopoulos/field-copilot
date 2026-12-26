@@ -2,15 +2,17 @@
 
 Reads recent observations through Langfuse's API, groups them by trace, and flags
 traces that used more model calls than their kind of question should need, called
-the same tool twice with the same input, or contain an error.
+the same tool twice with the same input, or crashed. A tool that reports a failure
+to the model, such as "access denied", is counted but is not a problem by itself.
 
 Run it with:  uv run python -m field_copilot.trace_report --hours 24
 """
 
 import argparse
 import json
+import math
 from collections import Counter, defaultdict
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 
@@ -40,7 +42,9 @@ class TraceSummary:
     uncounted: set[str] = field(default_factory=set)
     cost: float = 0.0
     seconds: float = 0.0
-    errors: int = 0
+    crashed: bool = False
+    tool_errors: int = 0
+    step_errors: int = 0
 
     @property
     def budget(self) -> int:
@@ -59,8 +63,10 @@ class TraceSummary:
             found.append(f"{self.model_calls} model calls (budget {self.budget})")
         if self.repeated_tools:
             found.append("repeated: " + ", ".join(self.repeated_tools))
-        if self.errors:
-            found.append(f"{self.errors} error(s)")
+        if self.crashed:
+            found.append("crashed")
+        elif self.step_errors:
+            found.append(f"{self.step_errors} step error(s)")
         return found
 
 
@@ -89,8 +95,12 @@ def summarise(observations: Iterable[ObservationV2]) -> list[TraceSummary]:
                 summary.intent = intent_of(step.output)
             if step.is_root_observation:
                 summary.seconds = step.latency or 0.0
-            if step.level == "ERROR":
-                summary.errors += 1
+                summary.crashed = step.level == "ERROR"
+            elif step.level == "ERROR":
+                if step.type == "TOOL":
+                    summary.tool_errors += 1
+                else:
+                    summary.step_errors += 1
             if step.type == "GENERATION":
                 summary.model_calls += 1
                 summary.tokens += read_usage(step.usage_details)
@@ -100,6 +110,13 @@ def summarise(observations: Iterable[ObservationV2]) -> list[TraceSummary]:
                 summary.tool_calls.append((step.name or "?", str(step.input)))
         summaries.append(summary)
     return sorted(summaries, key=lambda s: s.started, reverse=True)
+
+
+def percentile(values: Sequence[float], percent: int) -> float:
+    """The value that this percentage of the values do not exceed (nearest rank)."""
+    ordered = sorted(values)
+    rank = math.ceil(len(ordered) * percent / 100)
+    return ordered[max(rank, 1) - 1]
 
 
 def fetch_observations(
@@ -137,14 +154,15 @@ def create_api_client() -> Langfuse:
 
 def print_report(summaries: list[TraceSummary]) -> None:
     print(
-        f"{'started':16}  {'intent':15} {'model':>5} {'tools':>5} "
+        f"{'started':16}  {'intent':15} {'model':>5} {'tools':>5} {'t.err':>5} "
         f"{'in tok':>7} {'c.read':>7} {'c.write':>7} {'out tok':>7} "
         f"{'cost $':>9} {'sec':>5}  problems"
     )
     for s in summaries:
         print(
             f"{s.started.astimezone():%Y-%m-%d %H:%M}  {s.intent:15} {s.model_calls:5} "
-            f"{len(s.tool_calls):5} {s.tokens.input:7} {s.tokens.cache_read:7} "
+            f"{len(s.tool_calls):5} {s.tool_errors:5} "
+            f"{s.tokens.input:7} {s.tokens.cache_read:7} "
             f"{s.tokens.cache_write:7} {s.tokens.output:7} "
             f"{s.cost:9.5f} {s.seconds:5.1f}  {'; '.join(s.problems)}"
         )
@@ -160,6 +178,28 @@ def print_report(summaries: list[TraceSummary]) -> None:
         print(f"  {', '.join(sorted(uncounted))}")
 
 
+def print_totals(summaries: list[TraceSummary]) -> None:
+    """The typical question, the heavy question, and how much the cache helped."""
+    # The bug lab's scripted model uses no tokens and would pull the numbers down.
+    real = [s for s in summaries if s.tokens.input]
+    if not real:
+        return
+    rows: list[tuple[str, list[float], str]] = [
+        ("in tok", [s.tokens.input for s in real], ".0f"),
+        ("out tok", [s.tokens.output for s in real], ".0f"),
+        ("cost $", [s.cost for s in real], ".5f"),
+        ("sec", [s.seconds for s in real], ".1f"),
+    ]
+    print(f"\nPer trace, from {len(real)} traces with tokens:")
+    print(f"  {'':8} {'p50':>9} {'p95':>9}")
+    for label, values, style in rows:
+        p50, p95 = percentile(values, 50), percentile(values, 95)
+        print(f"  {label:8} {p50:9{style}} {p95:9{style}}")
+
+    tokens = sum((s.tokens for s in real), start=TokenUsage())
+    print(f"Input read from the cache: {tokens.cached_share:.1%}")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
         description="Report model and tool calls per traced question."
@@ -170,7 +210,9 @@ def main() -> None:
 
     client = create_api_client()
     since = datetime.now(UTC) - timedelta(hours=args.hours)
-    print_report(summarise(fetch_observations(client, since, args.environment)))
+    summaries = summarise(fetch_observations(client, since, args.environment))
+    print_report(summaries)
+    print_totals(summaries)
 
 
 if __name__ == "__main__":

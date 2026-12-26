@@ -13,7 +13,9 @@ from field_copilot.token_usage import TokenUsage
 from field_copilot.trace_report import (
     fetch_observations,
     intent_of,
+    percentile,
     print_report,
+    print_totals,
     summarise,
 )
 
@@ -83,12 +85,56 @@ def test_the_same_tool_with_the_same_input_twice_is_flagged() -> None:
     assert summary.repeated_tools == ["get_ticket_details"]
 
 
-def test_errors_are_counted() -> None:
+def test_an_expected_tool_failure_is_counted_but_is_not_a_problem() -> None:
     failed = step("t1", "TOOL", "get_ticket_details", level="ERROR", input="x")
 
     [summary] = summarise([*a_normal_ticket_question("t1"), failed])
 
-    assert summary.errors == 1
+    assert summary.tool_errors == 1
+    assert summary.problems == []
+
+
+def test_a_crash_is_one_problem_however_many_steps_it_passed_through() -> None:
+    steps = [
+        step("t1", "CHAIN", "LangGraph", is_root_observation=True, level="ERROR"),
+        step("t1", "CHAIN", "tools", level="ERROR"),
+        step("t1", "TOOL", "get_ticket_details", level="ERROR"),
+    ]
+
+    [summary] = summarise(steps)
+
+    assert summary.problems == ["crashed"]
+
+
+def test_an_error_that_did_not_reach_the_root_is_still_shown() -> None:
+    failed = step("t1", "CHAIN", "model", level="ERROR")
+
+    [summary] = summarise([*a_normal_ticket_question("t1"), failed])
+
+    assert summary.problems == ["1 step error(s)"]
+
+
+def test_percentiles_are_real_values_from_the_list() -> None:
+    values = list(range(20, 0, -1))  # 20 down to 1: the order must not matter
+
+    assert percentile(values, 50) == 10
+    assert percentile(values, 95) == 19
+    assert percentile([7], 95) == 7
+
+
+def test_the_totals_leave_out_traces_without_tokens(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    usage = {"input": 100, "cache_read_input_tokens": 300}
+    real = step("t1", "GENERATION", "answer-question", usage_details=usage)
+    scripted = step("t2", "GENERATION", "ScriptedModel")
+
+    print_totals(summarise([real, scripted]))
+
+    printed = capsys.readouterr().out
+    assert "from 1 traces with tokens" in printed
+    assert "in tok         400       400" in printed
+    assert "Input read from the cache: 75.0%" in printed
 
 
 def test_traces_are_kept_apart_and_newest_first() -> None:

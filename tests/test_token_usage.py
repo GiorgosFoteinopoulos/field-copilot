@@ -37,6 +37,11 @@ def test_input_is_everything_claude_had_to_read() -> None:
     assert EXPECTED.input == 1500
 
 
+def test_cached_share_is_the_part_read_from_the_cache() -> None:
+    assert EXPECTED.cached_share == 0.6
+    assert TokenUsage().cached_share == 0.0
+
+
 def test_a_call_without_caching() -> None:
     assert read_usage({"input": 80, "output": 5}) == TokenUsage(80, 0, 0, 5)
 
