@@ -69,7 +69,7 @@ def run_scenario(
     )
     config: RunnableConfig = {
         "configurable": {"thread_id": f"{session_id}-{name}"},
-        "callbacks": create_tracing_callbacks(settings),
+        "callbacks": create_tracing_callbacks(settings, repo.all_customers()),
         "metadata": {
             **trace_metadata(user, session_id),
             "langfuse_tags": [str(user.role), "bug-lab", name],
@@ -85,11 +85,11 @@ def run_scenario(
 
 def main() -> None:
     settings = get_settings()
-    if not create_tracing_callbacks(settings):
-        raise SystemExit("Set the LANGFUSE_* keys in .env first.")
-
     seed = load_seed()
     repo = InMemoryRepository(seed)
+    if not create_tracing_callbacks(settings, repo.all_customers()):
+        raise SystemExit("Set the LANGFUSE_* keys in .env first.")
+
     user = repo.get_technician("T-01")
     if user is None:
         raise SystemExit("Technician T-01 not found in the demo data.")

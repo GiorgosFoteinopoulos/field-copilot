@@ -92,7 +92,7 @@ def test_the_trace_shows_the_failed_tool_call_as_an_error(
         analyse=lambda question, context: CLEAR,
         checkpointer=create_memory_checkpointer(),
     ).with_config(
-        {"callbacks": create_tracing_callbacks(settings, span_exporter=exporter)}
+        {"callbacks": create_tracing_callbacks(settings, [], span_exporter=exporter)}
     )
 
     result = agent.invoke(

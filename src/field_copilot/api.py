@@ -121,7 +121,10 @@ def get_checkpointer(request: Request) -> BaseCheckpointSaver:
 @lru_cache
 def get_tracing() -> Tracing | None:
     """The connection to Langfuse, or None when Langfuse is not configured."""
-    return create_tracing(get_settings())
+    settings = get_settings()
+    if settings.langfuse_public_key is None:
+        return None  # no tracing, so there is no need to read the customers
+    return create_tracing(settings, get_repository().all_customers())
 
 
 @lru_cache

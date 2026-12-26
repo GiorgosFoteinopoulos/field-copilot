@@ -48,7 +48,7 @@ def main() -> None:
         needs_approval=TOOLS_NEEDING_APPROVAL,
     )
     thread_id = f"chat-{user.id}-{uuid.uuid4().hex[:8]}"
-    callbacks = create_tracing_callbacks(settings)
+    callbacks = create_tracing_callbacks(settings, repo.all_customers())
     config: RunnableConfig = {
         "configurable": {"thread_id": thread_id},
         "callbacks": callbacks,

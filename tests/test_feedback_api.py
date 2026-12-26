@@ -18,6 +18,7 @@ from field_copilot.api import (
     get_repository,
     get_tracing,
 )
+from field_copilot.masking import Masker
 from field_copilot.models import Technician
 from field_copilot.repository import InMemoryRepository
 from field_copilot.tracing import Tracing
@@ -31,7 +32,7 @@ class FakeTracing(Tracing):
     """Hands out a known trace id and records feedback instead of sending it."""
 
     def __init__(self) -> None:
-        super().__init__(public_key="pk-lf-fake")
+        super().__init__(public_key="pk-lf-fake", masker=Masker([]))
         self.traced_runs: list[str | None] = []
         self.feedback: list[tuple[str, str, bool, str | None]] = []
 

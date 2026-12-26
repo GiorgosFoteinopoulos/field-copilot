@@ -1,6 +1,7 @@
 """Masking: personal data is removed from traces before they leave the application."""
 
 import re
+from collections.abc import Iterable
 
 from langfuse.types import (
     MaskOtelSpansParams,
@@ -9,7 +10,11 @@ from langfuse.types import (
     OtelSpanPatch,
 )
 
+from field_copilot.models import Customer
+
 PHONE_MASK = "[phone]"
+NAME_MASK = "[name]"
+ADDRESS_MASK = "[address]"
 
 GREEK_PHONE = re.compile(
     r"""
@@ -23,26 +28,54 @@ GREEK_PHONE = re.compile(
 )
 
 
-def mask_text(text: str) -> str:
-    """The same text, with every Greek phone number replaced by [phone]."""
-    return GREEK_PHONE.sub(PHONE_MASK, text)
+def find_any(values: Iterable[str]) -> re.Pattern[str] | None:
+    """A pattern that finds any of these texts, or None when there are none."""
+    longest_first = sorted({v for v in values if v}, key=len, reverse=True)
+    if not longest_first:
+        return None
+    choices = "|".join(re.escape(value) for value in longest_first)
+    return re.compile(rf"(?:{choices})(?!\w)", re.IGNORECASE)
 
 
-def mask_spans(*, params: MaskOtelSpansParams) -> MaskOtelSpansResult:
-    """Mask every text attribute of the spans Langfuse is about to send.
+class Masker:
+    """Replaces phone numbers, and the names and addresses of known customers."""
 
-    Langfuse calls this with one batch of spans. The result holds only the changes.
-    If this function raises an error, Langfuse drops the batch instead of sending it.
-    """
-    patches: dict[OtelSpanIdentifier, OtelSpanPatch] = {}
-    for identifier, span in params.spans.items():
-        changed: dict[str, str] = {}
-        for key, value in span.attributes.items():
-            if not isinstance(value, str):
-                continue
-            masked = mask_text(value)
-            if masked != value:
-                changed[key] = masked
-        if changed:
-            patches[identifier] = OtelSpanPatch(set_attributes=changed)
-    return MaskOtelSpansResult(span_patches=patches)
+    def __init__(self, customers: Iterable[Customer]) -> None:
+        names: list[str] = []
+        addresses: list[str] = []
+        for customer in customers:
+            names.append(customer.name)
+            addresses.append(customer.address)
+            street, _, _ = customer.address.partition(",")
+            addresses.append(street)
+        self._names = find_any(names)
+        self._addresses = find_any(addresses)
+
+    def mask_text(self, text: str) -> str:
+        """The same text, without personal data."""
+        text = GREEK_PHONE.sub(PHONE_MASK, text)
+        if self._addresses is not None:
+            text = self._addresses.sub(ADDRESS_MASK, text)
+        if self._names is not None:
+            text = self._names.sub(NAME_MASK, text)
+        return text
+
+    def mask_spans(self, *, params: MaskOtelSpansParams) -> MaskOtelSpansResult:
+        """Mask every text attribute of the spans Langfuse is about to send.
+
+        Langfuse calls this with one batch of spans. The result holds only the
+        changes. If this method raises an error, Langfuse drops the batch instead
+        of sending it.
+        """
+        patches: dict[OtelSpanIdentifier, OtelSpanPatch] = {}
+        for identifier, span in params.spans.items():
+            changed: dict[str, str] = {}
+            for key, value in span.attributes.items():
+                if not isinstance(value, str):
+                    continue
+                masked = self.mask_text(value)
+                if masked != value:
+                    changed[key] = masked
+            if changed:
+                patches[identifier] = OtelSpanPatch(set_attributes=changed)
+        return MaskOtelSpansResult(span_patches=patches)

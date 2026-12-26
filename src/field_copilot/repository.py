@@ -34,6 +34,8 @@ class FieldRepository(Protocol):
 
     def get_customer(self, customer_id: str) -> Customer | None: ...
 
+    def all_customers(self) -> list[Customer]: ...
+
     def get_network_element(self, element_id: str) -> NetworkElement | None: ...
 
     def get_technician(self, technician_id: str) -> Technician | None: ...
@@ -61,6 +63,9 @@ class InMemoryRepository:
 
     def get_customer(self, customer_id: str) -> Customer | None:
         return self._customers.get(customer_id)
+
+    def all_customers(self) -> list[Customer]:
+        return list(self._customers.values())
 
     def get_network_element(self, element_id: str) -> NetworkElement | None:
         return self._elements.get(element_id)

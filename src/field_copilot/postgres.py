@@ -140,6 +140,10 @@ class PostgresRepository:
             Customer, "SELECT * FROM customers WHERE id = %s", customer_id
         )
 
+    def all_customers(self) -> list[Customer]:
+        with self._conn.cursor(row_factory=class_row(Customer)) as cur:
+            return cur.execute("SELECT * FROM customers ORDER BY id").fetchall()
+
     def get_network_element(self, element_id: str) -> NetworkElement | None:
         return self._fetch_one(
             NetworkElement, "SELECT * FROM network_elements WHERE id = %s", element_id

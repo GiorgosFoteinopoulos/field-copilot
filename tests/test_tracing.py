@@ -40,8 +40,8 @@ def settings_with_keys(public_key: str | None, secret_key: str | None) -> Settin
 
 
 def test_no_keys_means_no_tracing() -> None:
-    assert create_tracing_callbacks(settings_with_keys(None, None)) == []
-    assert create_tracing_callbacks(settings_with_keys("pk-lf-only", None)) == []
+    assert create_tracing_callbacks(settings_with_keys(None, None), []) == []
+    assert create_tracing_callbacks(settings_with_keys("pk-lf-only", None), []) == []
 
 
 def test_a_run_is_traced_with_its_session_user_and_role(
@@ -50,7 +50,7 @@ def test_a_run_is_traced_with_its_session_user_and_role(
     public_key = f"pk-lf-{uuid.uuid4()}"
     exporter = InMemorySpanExporter()
     callbacks = create_tracing_callbacks(
-        settings_with_keys(public_key, "sk-lf-test"), span_exporter=exporter
+        settings_with_keys(public_key, "sk-lf-test"), [], span_exporter=exporter
     )
     user = repo.get_technician("T-01")
     assert user is not None
@@ -95,7 +95,7 @@ def test_a_run_gets_the_trace_id_environment_and_release(
     public_key = f"pk-lf-{uuid.uuid4()}"
     exporter = InMemorySpanExporter()
     tracing = create_tracing(
-        settings_with_keys(public_key, "sk-lf-test"), span_exporter=exporter
+        settings_with_keys(public_key, "sk-lf-test"), [], span_exporter=exporter
     )
     assert tracing is not None
     user = repo.get_technician("T-01")

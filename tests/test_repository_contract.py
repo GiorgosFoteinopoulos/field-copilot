@@ -48,6 +48,10 @@ def test_related_records_are_found(any_repo: FieldRepository) -> None:
     assert technician is not None and technician.name == "Nikos Pappas"
 
 
+def test_all_customers_are_listed(any_repo: FieldRepository, seed: SeedData) -> None:
+    assert any_repo.all_customers() == seed.customers
+
+
 def test_unknown_ids_give_none(any_repo: FieldRepository) -> None:
     assert any_repo.get_ticket("TCK-9999") is None
     assert any_repo.get_customer("C-9999") is None
