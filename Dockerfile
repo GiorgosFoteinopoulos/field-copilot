@@ -35,5 +35,10 @@ USER app
 # Download the embedding model now, so a new container does not have to.
 RUN python -c "from field_copilot.embeddings import LocalEmbeddings; LocalEmbeddings()"
 
+# Which commit this image was built from: the release of its traces in Langfuse.
+# Near the end, because every new commit rebuilds all the steps below it.
+ARG GIT_COMMIT=""
+ENV GIT_COMMIT=$GIT_COMMIT
+
 EXPOSE 8000
 CMD ["uvicorn", "field_copilot.api:app", "--host", "0.0.0.0", "--port", "8000"]

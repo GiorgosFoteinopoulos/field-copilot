@@ -125,6 +125,29 @@ def test_a_run_gets_the_trace_id_environment_and_release(
         assert attributes["langfuse.release"] == "abc1234"
 
 
+def test_a_container_uses_the_commit_its_image_was_built_from(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr("field_copilot.tracing.detect_release", lambda: None)
+    exporter = InMemorySpanExporter()
+    settings = Settings(
+        anthropic_api_key=SecretStr("sk-ant-test"),
+        langfuse_public_key=f"pk-lf-{uuid.uuid4()}",
+        langfuse_secret_key=SecretStr("sk-lf-test"),
+        release="",  # what an empty RELEASE= line in .env gives
+        git_commit="c0ffee1",
+    )
+    tracing = create_tracing(settings, [], span_exporter=exporter)
+    assert tracing is not None
+
+    model = FakeToolModel(messages=iter([AIMessage("Hello.")]))
+    model.invoke("Hi", {"callbacks": tracing.callbacks()})
+    tracing.shutdown()
+
+    [span] = exporter.get_finished_spans()
+    assert (span.attributes or {})["langfuse.release"] == "c0ffee1"
+
+
 def test_no_git_means_no_release(monkeypatch: pytest.MonkeyPatch) -> None:
     def git_missing(*args: object, **kwargs: object) -> None:
         raise FileNotFoundError("git")

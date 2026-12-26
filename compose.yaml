@@ -17,7 +17,10 @@ services:
       retries: 10
 
   api:
-    build: .
+    build:
+      context: .
+      args:
+        GIT_COMMIT: ${GIT_COMMIT:-}
     profiles: [ app ]
     env_file: .env
     environment:

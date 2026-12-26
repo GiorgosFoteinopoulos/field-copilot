@@ -150,7 +150,7 @@ def create_tracing(
         secret_key=secret_key.get_secret_value(),
         base_url=settings.langfuse_base_url,
         environment=settings.environment,
-        release=settings.release or detect_release(),
+        release=settings.release or settings.git_commit or detect_release(),
         span_exporter=span_exporter,
         should_export_span=should_export_span,
         mask_otel_spans=masker.mask_spans,

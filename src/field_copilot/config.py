@@ -24,6 +24,8 @@ class Settings(BaseSettings):
         default="development", max_length=40, pattern=r"^[a-z0-9_-]+$"
     )
     release: str | None = None
+    git_commit: str | None = None
+    """The commit a Docker image was built from. The Dockerfile sets it."""
 
     @field_validator("environment")
     @classmethod
