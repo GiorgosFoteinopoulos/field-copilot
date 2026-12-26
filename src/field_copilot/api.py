@@ -21,7 +21,7 @@ from field_copilot.agent import build_agent, create_memory_checkpointer
 from field_copilot.config import get_settings
 from field_copilot.embeddings import create_embeddings
 from field_copilot.knowledge import KnowledgeBase, PostgresKnowledgeBase
-from field_copilot.llm import create_chat_model
+from field_copilot.llm import create_analysis_model, create_answer_model
 from field_copilot.models import Technician, Ticket
 from field_copilot.postgres import (
     PostgresRepository,
@@ -129,10 +129,19 @@ def get_tracing() -> Tracing | None:
 
 @lru_cache
 def get_chat_model() -> BaseChatModel:
-    return create_chat_model(get_settings())
+    """The model that chooses tools and writes the answer."""
+    return create_answer_model(get_settings())
 
 
-def get_analyse(model: Annotated[BaseChatModel, Depends(get_chat_model)]) -> Analyse:
+@lru_cache
+def get_analysis_model() -> BaseChatModel:
+    """The model that works out what the user wants."""
+    return create_analysis_model(get_settings())
+
+
+def get_analyse(
+    model: Annotated[BaseChatModel, Depends(get_analysis_model)],
+) -> Analyse:
     return lambda question, context: analyse_question(model, question, context)
 
 

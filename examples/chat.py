@@ -11,7 +11,7 @@ from field_copilot.agent import build_agent, create_memory_checkpointer
 from field_copilot.config import get_settings
 from field_copilot.embeddings import create_embeddings
 from field_copilot.knowledge import KnowledgeBase, PostgresKnowledgeBase
-from field_copilot.llm import create_chat_model
+from field_copilot.llm import create_analysis_model, create_answer_model
 from field_copilot.postgres import connect
 from field_copilot.prompts import assistant_prompt
 from field_copilot.repository import InMemoryRepository
@@ -38,12 +38,14 @@ def main() -> None:
             connect(settings.database_url), create_embeddings()
         )
 
-    model = create_chat_model(settings)
+    analysis_model = create_analysis_model(settings)
     agent = build_agent(
-        model=model,
+        model=create_answer_model(settings),
         tools=build_tools(repo, user, knowledge),
         system_prompt=assistant_prompt(user, with_procedures=knowledge is not None),
-        analyse=lambda question, context: analyse_question(model, question, context),
+        analyse=lambda question, context: analyse_question(
+            analysis_model, question, context
+        ),
         checkpointer=create_memory_checkpointer(),
         needs_approval=TOOLS_NEEDING_APPROVAL,
     )
