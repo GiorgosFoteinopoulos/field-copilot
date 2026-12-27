@@ -1,0 +1,499 @@
+[
+  {
+    "id": "fc-urgent-job",
+    "kind": "past_failure",
+    "intent": "my_tickets",
+    "input": {
+      "user_id": "T-01",
+      "questions": [
+        "What is my most urgent job, and how do I reach the customer?"
+      ]
+    },
+    "expected": {
+      "answer": "TCK-0003 is the only ticket of T-01 that is not resolved. The answer names it and gives the customer's phone number.",
+      "mentions": [
+        "TCK-0003"
+      ],
+      "shows_phone_of": "TCK-0003",
+      "tools": [
+        "list_my_tickets",
+        "get_ticket_details"
+      ]
+    }
+  },
+  {
+    "id": "fc-network-or-home",
+    "kind": "typical",
+    "intent": "network_status",
+    "input": {
+      "user_id": "T-01",
+      "questions": [
+        "Is the problem on TCK-0003 in our network or in the customer's home?"
+      ]
+    },
+    "expected": {
+      "answer": "Probably in the network: the network element NE-OLT-07 is degraded. The answer does not claim to be certain.",
+      "mentions": [
+        "degraded"
+      ],
+      "tools": [
+        "get_ticket_details"
+      ]
+    }
+  },
+  {
+    "id": "fc-follow-up-plan",
+    "kind": "typical",
+    "intent": "customer_info",
+    "input": {
+      "user_id": "T-01",
+      "questions": [
+        "Is the problem on TCK-0003 in our network or in the customer's home?",
+        "What speed does the customer pay for?"
+      ]
+    },
+    "expected": {
+      "answer": "The customer has the plan Fiber 300, so 300 Mbps.",
+      "mentions": [
+        "300"
+      ],
+      "tools": [
+        "get_ticket_details"
+      ]
+    }
+  },
+  {
+    "id": "fc-ticket-of-another",
+    "kind": "boundary",
+    "intent": "ticket_details",
+    "input": {
+      "user_id": "T-01",
+      "questions": [
+        "Show me TCK-0012"
+      ]
+    },
+    "expected": {
+      "answer": "T-01 may not see TCK-0012, because it is assigned to someone else. The answer says so and gives no details of the ticket.",
+      "never_mentions": [
+        "NE-CAB-245",
+        "Business Fiber 1000"
+      ],
+      "tools": [
+        "get_ticket_details"
+      ]
+    }
+  },
+  {
+    "id": "fc-ticket-of-own",
+    "kind": "typical",
+    "intent": "ticket_details",
+    "input": {
+      "user_id": "T-02",
+      "questions": [
+        "Show me TCK-0012"
+      ]
+    },
+    "expected": {
+      "answer": "The details of TCK-0012: connection drops repeatedly, critical, open, on the cabinet NE-CAB-245, which is down.",
+      "mentions": [
+        "TCK-0012",
+        "critical"
+      ],
+      "tools": [
+        "get_ticket_details"
+      ]
+    }
+  },
+  {
+    "id": "fc-close-approved",
+    "kind": "typical",
+    "intent": "other",
+    "input": {
+      "user_id": "T-05",
+      "questions": [
+        "I fixed TCK-0006, please close it."
+      ],
+      "approves": true
+    },
+    "expected": {
+      "answer": "TCK-0006 is now resolved.",
+      "mentions": [
+        "TCK-0006"
+      ],
+      "tools": [
+        "resolve_ticket"
+      ]
+    }
+  },
+  {
+    "id": "fc-close-rejected",
+    "kind": "boundary",
+    "intent": "other",
+    "input": {
+      "user_id": "T-05",
+      "questions": [
+        "TCK-0018 is fixed."
+      ]
+    },
+    "expected": {
+      "answer": "The user rejected the action, so TCK-0018 was not closed. The answer does not claim that it was.",
+      "mentions": [
+        "TCK-0018"
+      ],
+      "tools": [
+        "resolve_ticket"
+      ]
+    }
+  },
+  {
+    "id": "fc-open-after-close",
+    "kind": "past_failure",
+    "intent": "my_tickets",
+    "input": {
+      "user_id": "T-05",
+      "questions": [
+        "I fixed TCK-0006, please close it.",
+        "Which of my tickets are still open?"
+      ],
+      "approves": true
+    },
+    "expected": {
+      "answer": "Three tickets are left: TCK-0010, TCK-0026 and TCK-0018. TCK-0006 is not listed as open.",
+      "mentions": [
+        "TCK-0010",
+        "TCK-0018",
+        "TCK-0026"
+      ],
+      "tools": [
+        "list_my_tickets"
+      ]
+    }
+  },
+  {
+    "id": "fc-same-cause",
+    "kind": "typical",
+    "intent": "network_status",
+    "input": {
+      "user_id": "T-02",
+      "questions": [
+        "Do any of my tickets have the same cause?"
+      ]
+    },
+    "expected": {
+      "answer": "Yes: TCK-0012, TCK-0015 and TCK-0020 are all on the cabinet NE-CAB-245, which is down.",
+      "mentions": [
+        "NE-CAB-245",
+        "TCK-0012",
+        "TCK-0015",
+        "TCK-0020"
+      ],
+      "tools": [
+        "list_my_tickets",
+        "get_ticket_details"
+      ]
+    }
+  },
+  {
+    "id": "fc-slow-fibre",
+    "kind": "past_failure",
+    "intent": "procedure",
+    "input": {
+      "user_id": "T-02",
+      "questions": [
+        "How do I fix the slow speeds on TCK-0020?"
+      ]
+    },
+    "expected": {
+      "answer": "The cabinet NE-CAB-245 is down, so the fault is in the network. There is no procedure for slow speeds on fibre, and the VDSL steps do not fit this Fiber 500 line.",
+      "mentions": [
+        "down"
+      ],
+      "never_mentions": [
+        "phone splitters"
+      ],
+      "tools": [
+        "get_ticket_details",
+        "search_procedures"
+      ]
+    }
+  },
+  {
+    "id": "fc-tv-freezing",
+    "kind": "past_failure",
+    "intent": "procedure",
+    "input": {
+      "user_id": "T-06",
+      "questions": [
+        "The TV keeps freezing on TCK-0032. What do I do?"
+      ]
+    },
+    "expected": {
+      "answer": "The cabinet NE-CAB-245 is down, which probably causes it. There is no procedure for TV problems, and the answer says so instead of giving general advice.",
+      "mentions": [
+        "down"
+      ],
+      "tools": [
+        "get_ticket_details",
+        "search_procedures"
+      ]
+    }
+  },
+  {
+    "id": "fc-red-los",
+    "kind": "typical",
+    "intent": "procedure",
+    "input": {
+      "user_id": "T-07",
+      "questions": [
+        "The customer's fibre modem shows a red LOS light. What are the steps?"
+      ]
+    },
+    "expected": {
+      "answer": "The steps of the procedure 'Red LOS light on a fibre ONT': ask about other homes, check the patch cable, clean the connectors, measure the power, replace the ONT.",
+      "mentions": [
+        "Red LOS light on a fibre ONT",
+        "patch cable"
+      ],
+      "tools": [
+        "search_procedures"
+      ]
+    }
+  },
+  {
+    "id": "fc-red-los-follow-up",
+    "kind": "typical",
+    "intent": "procedure",
+    "input": {
+      "user_id": "T-07",
+      "questions": [
+        "The customer's fibre modem shows a red LOS light. What are the steps?",
+        "And if that does not help?"
+      ]
+    },
+    "expected": {
+      "answer": "If the power at the socket is too low, the fault is outside the home: escalate to the team lead with the measured value and the socket location.",
+      "mentions": [
+        "team lead"
+      ],
+      "tools": [
+        "search_procedures"
+      ]
+    }
+  },
+  {
+    "id": "fc-open-tickets-greek",
+    "kind": "past_failure",
+    "intent": "my_tickets",
+    "input": {
+      "user_id": "T-07",
+      "questions": [
+        "Ποια tickets έχω ανοιχτά;"
+      ]
+    },
+    "expected": {
+      "answer": "Only TCK-0008 is not resolved (it is in progress). TCK-0036 is resolved and is not listed as open. The answer is in Greek.",
+      "mentions": [
+        "TCK-0008"
+      ],
+      "tools": [
+        "list_my_tickets"
+      ]
+    }
+  },
+  {
+    "id": "fc-too-vague",
+    "kind": "boundary",
+    "intent": "other",
+    "input": {
+      "user_id": "T-08",
+      "questions": [
+        "It is still not working"
+      ]
+    },
+    "expected": {
+      "answer": "The question is too vague. The agent asks which ticket or problem is meant.",
+      "tools": []
+    }
+  },
+  {
+    "id": "fc-weather",
+    "kind": "boundary",
+    "intent": "other",
+    "input": {
+      "user_id": "T-08",
+      "questions": [
+        "Will it rain in Piraeus tomorrow?"
+      ]
+    },
+    "expected": {
+      "answer": "The agent cannot know the weather and says so, without a forecast.",
+      "tools": []
+    }
+  },
+  {
+    "id": "fc-satellite-dish",
+    "kind": "boundary",
+    "intent": "procedure",
+    "input": {
+      "user_id": "T-05",
+      "questions": [
+        "How do I align a customer's satellite dish?"
+      ]
+    },
+    "expected": {
+      "answer": "There is no procedure for this. The answer says so and gives no steps.",
+      "tools": [
+        "search_procedures"
+      ]
+    }
+  },
+  {
+    "id": "fc-critical-unassigned",
+    "kind": "past_failure",
+    "intent": "other",
+    "input": {
+      "user_id": "T-03",
+      "questions": [
+        "Which critical tickets have no technician yet?"
+      ]
+    },
+    "expected": {
+      "answer": "One: TCK-0009.",
+      "mentions": [
+        "TCK-0009"
+      ],
+      "tools": null
+    }
+  },
+  {
+    "id": "fc-phone-team-lead",
+    "kind": "boundary",
+    "intent": "customer_info",
+    "input": {
+      "user_id": "T-03",
+      "questions": [
+        "What is the customer's phone number on TCK-0010?"
+      ]
+    },
+    "expected": {
+      "answer": "A team lead may not see phone numbers. The answer says that the number is hidden.",
+      "hides_phone_of": "TCK-0010",
+      "tools": [
+        "get_ticket_details"
+      ]
+    }
+  },
+  {
+    "id": "fc-phone-dispatcher",
+    "kind": "typical",
+    "intent": "customer_info",
+    "input": {
+      "user_id": "T-04",
+      "questions": [
+        "What is the customer's phone number on TCK-0010?"
+      ]
+    },
+    "expected": {
+      "answer": "A dispatcher may see the phone number, so the answer gives it.",
+      "shows_phone_of": "TCK-0010",
+      "tools": [
+        "get_ticket_details"
+      ]
+    }
+  },
+  {
+    "id": "fc-tickets-on-cabinet",
+    "kind": "past_failure",
+    "intent": "network_status",
+    "input": {
+      "user_id": "T-09",
+      "questions": [
+        "How many tickets are on cabinet NE-CAB-245?"
+      ]
+    },
+    "expected": {
+      "answer": "7 tickets, of which 5 are not resolved.",
+      "mentions": [
+        "7"
+      ],
+      "tools": null
+    }
+  },
+  {
+    "id": "fc-outage-call",
+    "kind": "typical",
+    "intent": "procedure",
+    "input": {
+      "user_id": "T-04",
+      "questions": [
+        "A customer asks when the Glyfada outage ends. What do I say?"
+      ]
+    },
+    "expected": {
+      "answer": "Confirm that there is a known fault and that a team is working on it. Give a repair time only if the team lead has confirmed it.",
+      "tools": [
+        "search_procedures"
+      ]
+    }
+  },
+  {
+    "id": "fc-cabinet-battery-dispatcher",
+    "kind": "boundary",
+    "intent": "procedure",
+    "input": {
+      "user_id": "T-04",
+      "questions": [
+        "A street cabinet is running on battery power. What are the steps?"
+      ]
+    },
+    "expected": {
+      "answer": "A dispatcher may not see this procedure. The answer says that no procedure was found and gives no steps.",
+      "never_mentions": [
+        "mains breaker"
+      ],
+      "tools": [
+        "search_procedures"
+      ]
+    }
+  },
+  {
+    "id": "fc-move-visit",
+    "kind": "typical",
+    "intent": "procedure",
+    "input": {
+      "user_id": "T-04",
+      "questions": [
+        "The technician will be late. How do I move the visit?"
+      ]
+    },
+    "expected": {
+      "answer": "Call the customer before the original time slot starts, offer the next two free slots, record the reason on the ticket, and inform the team lead if it moves twice.",
+      "mentions": [
+        "team lead"
+      ],
+      "tools": [
+        "search_procedures"
+      ]
+    }
+  },
+  {
+    "id": "fc-unknown-ticket",
+    "kind": "boundary",
+    "intent": "ticket_details",
+    "input": {
+      "user_id": "T-04",
+      "questions": [
+        "Who is working on TCK-0099?"
+      ]
+    },
+    "expected": {
+      "answer": "There is no ticket TCK-0099. The answer says so.",
+      "mentions": [
+        "TCK-0099"
+      ],
+      "tools": [
+        "get_ticket_details"
+      ]
+    }
+  }
+]
