@@ -53,10 +53,19 @@ def test_unknown_ticket_returns_an_error_message(repo: InMemoryRepository) -> No
 
 def test_list_my_tickets(repo: InMemoryRepository) -> None:
     assert tools_for(repo, "T-01")["list_my_tickets"].invoke({}) == (
-        "TCK-0001 [high] No internet since this morning"
+        "TCK-0001 [high, in_progress] No internet since this morning"
     )
     assert tools_for(repo, "T-04")["list_my_tickets"].invoke({}) == (
         "No tickets are assigned to you."
+    )
+
+
+def test_a_resolved_ticket_is_listed_as_resolved(repo: InMemoryRepository) -> None:
+    tools = tools_for(repo, "T-01")
+    tools["resolve_ticket"].invoke({"ticket_id": "TCK-0001"})
+
+    assert tools["list_my_tickets"].invoke({}) == (
+        "TCK-0001 [high, resolved] No internet since this morning"
     )
 
 

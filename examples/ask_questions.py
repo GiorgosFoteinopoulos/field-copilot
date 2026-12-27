@@ -5,6 +5,7 @@ script only lists them, which is free. It uses its own copy of the demo tickets 
 memory, so resolving a ticket here changes nothing in the database.
 
 Run it with:  uv run python examples/ask_questions.py --run
+Only some:    uv run python examples/ask_questions.py --only 1 4 --run
 """
 
 import argparse
@@ -104,15 +105,26 @@ def find_user(repo: InMemoryRepository, user_id: str) -> Technician:
     return user
 
 
-def list_questions() -> None:
+def choose(numbers: list[int] | None) -> dict[int, Conversation]:
+    """The conversations with these numbers, or all of them."""
+    everything = dict(enumerate(CONVERSATIONS, start=1))
+    if numbers is None:
+        return everything
+    unknown = sorted(set(numbers) - set(everything))
+    if unknown:
+        raise SystemExit(f"No conversation with number {unknown[0]}.")
+    return {number: everything[number] for number in sorted(set(numbers))}
+
+
+def list_questions(chosen: dict[int, Conversation]) -> None:
     """Show what would be asked, without calling Claude."""
     repo = InMemoryRepository(load_seed())
-    for number, conversation in enumerate(CONVERSATIONS, start=1):
+    for number, conversation in chosen.items():
         user = find_user(repo, conversation.user_id)
         for question in conversation.questions:
             print(f"{number:2}  {user.id} {user.role:16}  {question}")
-    total = sum(len(c.questions) for c in CONVERSATIONS)
-    print(f"\n{total} questions in {len(CONVERSATIONS)} conversations.")
+    total = sum(len(c.questions) for c in chosen.values())
+    print(f"\n{total} questions in {len(chosen)} conversations.")
     print("Nothing was sent. Add --run to ask them.")
 
 
@@ -159,7 +171,7 @@ def run_conversation(
     return traces
 
 
-def run_all() -> None:
+def run_all(chosen: dict[int, Conversation]) -> None:
     settings = get_settings()
     if settings.database_url is None:
         raise SystemExit("Set DATABASE_URL in .env first: the procedures need it.")
@@ -174,7 +186,7 @@ def run_all() -> None:
     traces = 0
     crashes = 0
     try:
-        for number, conversation in enumerate(CONVERSATIONS, start=1):
+        for number, conversation in chosen.items():
             try:
                 traces += run_conversation(
                     conversation, knowledge, f"{run_id}-{number:02}"
@@ -194,11 +206,15 @@ def main() -> None:
     parser.add_argument(
         "--run", action="store_true", help="really ask them (calls Claude)"
     )
+    parser.add_argument(
+        "--only", type=int, nargs="+", help="only these conversation numbers"
+    )
     args = parser.parse_args()
+    chosen = choose(args.only)
     if args.run:
-        run_all()
+        run_all(chosen)
     else:
-        list_questions()
+        list_questions(chosen)
 
 
 if __name__ == "__main__":

@@ -76,6 +76,19 @@ def test_more_model_calls_than_the_budget_is_flagged() -> None:
     assert summary.problems == ["4 model calls (budget 3)"]
 
 
+def test_three_model_calls_are_normal_for_every_intent() -> None:
+    steps = a_normal_ticket_question("t1")
+    steps[1] = step(
+        "t1", "CHAIN", "understand", output='{"analysis": {"intent": "other"}}'
+    )
+
+    [summary] = summarise(steps)
+
+    assert summary.intent == "other"
+    assert summary.model_calls == 3
+    assert summary.problems == []
+
+
 def test_the_same_tool_with_the_same_input_twice_is_flagged() -> None:
     again = step("t1", "TOOL", "get_ticket_details", input='{"ticket_id": "1"}')
     other = step("t1", "TOOL", "get_ticket_details", input='{"ticket_id": "2"}')

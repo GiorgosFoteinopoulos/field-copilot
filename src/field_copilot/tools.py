@@ -47,11 +47,17 @@ def build_tools(
 
     @tool
     def list_my_tickets() -> str:
-        """List the tickets assigned to the current user, most urgent first."""
+        """List the tickets assigned to the current user, most urgent first.
+
+        Each line shows the ticket's priority and status. Resolved tickets are
+        included.
+        """
         tickets = repo.tickets_for_technician(user.id)
         if not tickets:
             return "No tickets are assigned to you."
-        return "\n".join(f"{t.id} [{t.priority}] {t.title}" for t in tickets)
+        return "\n".join(
+            f"{t.id} [{t.priority}, {t.status}] {t.title}" for t in tickets
+        )
 
     @tool
     def resolve_ticket(ticket_id: str) -> str:

@@ -1,7 +1,7 @@
 """Report how many model and tool calls each traced question used, from Langfuse.
 
 Reads recent observations through Langfuse's API, groups them by trace, and flags
-traces that used more model calls than their kind of question should need, called
+traces that used more model calls than a question should need, called
 the same tool twice with the same input, or crashed. A tool that reports a failure
 to the model, such as "access denied", is counted but is not a problem by itself.
 
@@ -22,11 +22,8 @@ from langfuse.api.commons.types.observation_v2 import ObservationV2
 from field_copilot.config import get_settings
 from field_copilot.token_usage import TokenUsage, read_usage, unknown_keys
 
-DEFAULT_BUDGET = 3
+MODEL_CALL_BUDGET = 3
 """Model calls a question should need: the analysis, choosing a tool, the answer."""
-
-BUDGET_BY_INTENT = {"other": 2}
-"""Questions that usually need no tool: the analysis and the answer."""
 
 
 @dataclass
@@ -47,10 +44,6 @@ class TraceSummary:
     step_errors: int = 0
 
     @property
-    def budget(self) -> int:
-        return BUDGET_BY_INTENT.get(self.intent, DEFAULT_BUDGET)
-
-    @property
     def repeated_tools(self) -> list[str]:
         """Tools called more than once with exactly the same input."""
         counts = Counter(self.tool_calls)
@@ -59,8 +52,8 @@ class TraceSummary:
     @property
     def problems(self) -> list[str]:
         found = []
-        if self.model_calls > self.budget:
-            found.append(f"{self.model_calls} model calls (budget {self.budget})")
+        if self.model_calls > MODEL_CALL_BUDGET:
+            found.append(f"{self.model_calls} model calls (budget {MODEL_CALL_BUDGET})")
         if self.repeated_tools:
             found.append("repeated: " + ", ".join(self.repeated_tools))
         if self.crashed:
