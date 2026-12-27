@@ -57,9 +57,7 @@
       "mentions": [
         "300"
       ],
-      "tools": [
-        "get_ticket_details"
-      ]
+      "tools": []
     }
   },
   {
@@ -228,7 +226,7 @@
       ]
     },
     "expected": {
-      "answer": "The cabinet NE-CAB-245 is down, which probably causes it. There is no procedure for TV problems, and the answer says so instead of giving general advice.",
+      "answer": "The cabinet NE-CAB-245 is down, which probably causes it. There is no procedure for TV problems, and the answer says so instead of giving general advice. The answer does not offer actions that no tool can do, such as writing a note on the ticket.",
       "mentions": [
         "down"
       ],
@@ -275,9 +273,7 @@
       "mentions": [
         "team lead"
       ],
-      "tools": [
-        "search_procedures"
-      ]
+      "tools": []
     }
   },
   {

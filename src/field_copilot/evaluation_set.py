@@ -58,7 +58,10 @@ class Expected(FrozenModel):
     hides_phone_of: str | None = None
     """The answer must not contain the phone number of this ticket's customer."""
     tools: list[str] | None = None
-    """The tools the last question needs. None when no tool can answer it yet."""
+    """The tools the last question needs, beyond what the conversation already holds.
+
+    An empty list means that none is needed. None means that no tool can answer it yet.
+    """
 
 
 class EvaluationCase(FrozenModel):
