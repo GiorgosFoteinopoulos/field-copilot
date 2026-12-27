@@ -56,7 +56,11 @@ def test_the_rules_miss_what_only_the_meaning_shows(
     }
 
 
-def test_the_report_counts_the_outcomes(capsys: pytest.CaptureFixture[str]) -> None:
+def test_the_report_counts_the_outcomes(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr("sys.argv", ["judged_answers"])
+
     main()
 
     report = capsys.readouterr().out

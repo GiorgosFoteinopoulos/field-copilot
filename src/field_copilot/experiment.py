@@ -1,8 +1,8 @@
 """Ask the agent every question of the evaluation set, and measure each answer.
 
-One run is one experiment in Langfuse. For every case it records whether the answer
-follows the rules, and how many tokens and calls it took. Without --run the script
-only lists the cases, which is free.
+One run is one experiment in Langfuse. For every case it records whether the answer is
+correct, by the rules and then by the judge, and how many tokens and calls it took.
+Without --run the script only lists the cases, which is free.
 
 Run it with:  uv run python -m field_copilot.experiment --name baseline --run
 Only some:    uv run python -m field_copilot.experiment --only fc-weather --run
@@ -34,8 +34,10 @@ from field_copilot.embeddings import create_embeddings
 from field_copilot.evaluation_rules import broken_rules
 from field_copilot.evaluation_set import EvaluationCase, load_cases
 from field_copilot.evaluation_upload import compare, fetch_items
+from field_copilot.judge import Judge, create_judge, find_problems
 from field_copilot.knowledge import KnowledgeBase, PostgresKnowledgeBase
 from field_copilot.llm import create_analysis_model, create_answer_model
+from field_copilot.masking import Masker
 from field_copilot.postgres import connect
 from field_copilot.prompts import assistant_prompt
 from field_copilot.repository import InMemoryRepository
@@ -150,6 +152,14 @@ def run_case(
     )
 
 
+@dataclass(frozen=True)
+class CheckedRun:
+    """A run, with what the rules or the judge found wrong with its answer."""
+
+    run: CaseRun
+    problems: list[str]
+
+
 def wasted_calls(case: EvaluationCase, run: CaseRun) -> list[str] | None:
     """Tool calls the last question did not need: a wrong tool, or an exact repeat.
 
@@ -167,16 +177,25 @@ def wasted_calls(case: EvaluationCase, run: CaseRun) -> list[str] | None:
 
 
 def scores_of(
-    case: EvaluationCase, run: CaseRun, repo: InMemoryRepository
+    case: EvaluationCase, run: CaseRun, problems: list[str], repo: InMemoryRepository
 ) -> list[Evaluation]:
-    """The measurements of one case, as Langfuse scores."""
-    problems = broken_rules(case, run.answer, repo)
+    """The measurements of one case, as Langfuse scores.
+
+    The tracing masks spans but not scores, and the judge may quote a customer's name.
+    So the comment is masked here.
+    """
+    comment = Masker(repo.all_customers()).mask_text("; ".join(problems))
     scores = [
         Evaluation(
-            name="rules_passed",
+            name="correct",
             value=not problems,
             data_type="BOOLEAN",
-            comment="; ".join(problems) or None,
+            comment=comment or None,
+        ),
+        Evaluation(
+            name="rules_passed",
+            value=not broken_rules(case, run.answer, repo),
+            data_type="BOOLEAN",
         ),
         Evaluation(name="input_tokens", value=run.input_tokens),
         Evaluation(name="output_tokens", value=run.output_tokens),
@@ -238,11 +257,17 @@ def run_experiment(
     cases: list[EvaluationCase],
     ask: Callable[[EvaluationCase], CaseRun],
     metadata: Mapping[str, str],
-) -> tuple[ExperimentResult, dict[str, CaseRun]]:
-    """Run every case as one Langfuse experiment. Also returns the runs by case id."""
+    judge: Judge | None = None,
+) -> tuple[ExperimentResult, dict[str, CheckedRun]]:
+    """Run and check every case as one Langfuse experiment.
+
+    Also returns the checked runs by case id. A case is missing there if Claude could
+    not be reached, for the answer or for the judge.
+    """
     by_id = {case.id: case for case in cases}
     repo = InMemoryRepository(load_seed())
     runs: dict[str, CaseRun] = {}
+    checked: dict[str, CheckedRun] = {}
 
     def task(*, item: Any, **kwargs: Any) -> dict[str, Any]:
         print(f"  {len(runs) + 1:2}/{len(cases)}  {item.id}", flush=True)
@@ -256,7 +281,10 @@ def run_experiment(
 
     def measure(*, output: Any, **kwargs: Any) -> list[Evaluation]:
         case_id = output["case_id"]
-        return scores_of(by_id[case_id], runs[case_id], repo)
+        case, run = by_id[case_id], runs[case_id]
+        problems = find_problems(case, run.answer, repo, judge)
+        checked[case_id] = CheckedRun(run, problems)
+        return scores_of(case, run, problems, repo)
 
     result = client.run_experiment(
         name=name,
@@ -267,18 +295,23 @@ def run_experiment(
         max_concurrency=1,
         metadata=dict(metadata),
     )
-    return result, runs
+    return result, checked
 
 
-def print_results(cases: list[EvaluationCase], runs: Mapping[str, CaseRun]) -> None:
+def print_results(
+    cases: list[EvaluationCase], checked: Mapping[str, CheckedRun]
+) -> None:
     """A table with one line per case, the totals, and every answer that failed."""
     repo = InMemoryRepository(load_seed())
-    done = [(case, runs[case.id]) for case in cases if case.id in runs]
-    problems = {case.id: broken_rules(case, run.answer, repo) for case, run in done}
+    done = [
+        (case, checked[case.id].run, checked[case.id].problems)
+        for case in cases
+        if case.id in checked
+    ]
 
     print(f"\n{'':4}  {'case':30} {'calls':>5} {'in tok':>7} {'out tok':>7}  wasted")
-    for case, run in done:
-        verdict = "FAIL" if problems[case.id] else "ok"
+    for case, run, problems in done:
+        verdict = "FAIL" if problems else "ok"
         wasted = wasted_calls(case, run)
         note = "?" if wasted is None else ", ".join(wasted) or "-"
         print(
@@ -286,22 +319,24 @@ def print_results(cases: list[EvaluationCase], runs: Mapping[str, CaseRun]) -> N
             f"{run.input_tokens:7} {run.output_tokens:7}  {note}"
         )
 
-    passed = sum(not found for found in problems.values())
-    total_in = sum(run.input_tokens for _, run in done)
-    total_out = sum(run.output_tokens for _, run in done)
-    calls = sum(run.model_calls for _, run in done)
+    total_in = sum(run.input_tokens for _, run, _ in done)
+    total_out = sum(run.output_tokens for _, run, _ in done)
+    calls = sum(run.model_calls for _, run, _ in done)
     print(f"{'':4}  {'total':30} {calls:5} {total_in:7} {total_out:7}")
-    print(f"\nRules passed: {passed} of {len(done)}")
-    if passed:
-        print(f"Tokens per passed case: {(total_in + total_out) / passed:.0f}")
 
-    for case, run in done:
-        if problems[case.id]:
-            print(f"\n--- {case.id}: {'; '.join(problems[case.id])}")
+    correct = sum(not problems for _, _, problems in done)
+    by_rules = sum(not broken_rules(case, run.answer, repo) for case, run, _ in done)
+    print(f"\nCorrect: {correct} of {len(done)} (by the rules alone: {by_rules})")
+    if correct:
+        print(f"Tokens per correct case: {(total_in + total_out) / correct:.0f}")
+
+    for case, run, problems in done:
+        if problems:
+            print(f"\n--- {case.id}: {'; '.join(problems)}")
             print(f"Expected: {case.expected.answer}")
             print(f"Answer:   {run.answer or '(none: the step limit was reached)'}")
 
-    missing = [case.id for case in cases if case.id not in runs]
+    missing = [case.id for case in cases if case.id not in checked]
     if missing:
         print(f"\nNOT MEASURED: {', '.join(missing)}")
         print("Do not compare this run with another one. Fix the error and run again.")
@@ -328,6 +363,7 @@ def run_for_real(name: str, cases: list[EvaluationCase], settings: Settings) -> 
     )
     answer_model = create_answer_model(settings)
     analysis_model = create_analysis_model(settings)
+    judge = create_judge(settings)
 
     def ask(case: EvaluationCase) -> CaseRun:
         return run_case(
@@ -343,20 +379,22 @@ def run_for_real(name: str, cases: list[EvaluationCase], settings: Settings) -> 
     version = code_version()
     print(f"Code {version}, model {settings.model_name}, {len(cases)} cases")
     try:
-        result, runs = run_experiment(
+        result, checked = run_experiment(
             client,
             name,
             cases,
             ask,
-            {"code": version, "model": settings.model_name},
+            {"code": version, "model": settings.model_name, "judge": judge.name},
+            judge,
         )
     finally:
         tracing.shutdown()
-    print_results(cases, runs)
-    print(f"\nExperiment: {result.run_name}")
+    print_results(cases, checked)
+    print(f"\n{judge.cost_line()} (not in the numbers above)")
+    print(f"Experiment: {result.run_name}")
     if result.experiment_url:
         print(result.experiment_url)
-    if len(runs) < len(cases):
+    if len(checked) < len(cases):
         raise SystemExit(1)
 
 

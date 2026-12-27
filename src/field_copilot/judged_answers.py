@@ -4,9 +4,11 @@ The answers come from the traces of course 10.3.7, before list_my_tickets showed
 status, with personal data masked. Each one was read and judged pass or fail. A checker
 that disagrees with those verdicts cannot be trusted to compare two agents either.
 
-Run it with:  uv run python -m field_copilot.judged_answers
+Rules only (free):  uv run python -m field_copilot.judged_answers
+With the judge:     uv run python -m field_copilot.judged_answers --judge
 """
 
+import argparse
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -14,8 +16,9 @@ from typing import Literal
 
 from pydantic import TypeAdapter
 
-from field_copilot.evaluation_rules import broken_rules
+from field_copilot.config import get_settings
 from field_copilot.evaluation_set import EvaluationCase, load_cases
+from field_copilot.judge import JUDGE_MODEL, create_judge, find_problems
 from field_copilot.models import FrozenModel
 from field_copilot.repository import InMemoryRepository
 from field_copilot.seed import load_seed
@@ -85,12 +88,26 @@ def print_comparisons(comparisons: list[Comparison]) -> None:
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description="Compare a checker with a reader.")
+    parser.add_argument(
+        "--judge",
+        nargs="?",
+        const=JUDGE_MODEL,
+        metavar="MODEL",
+        help="also ask this Claude model about answers that pass the rules",
+    )
+    args = parser.parse_args()
+
     repo = InMemoryRepository(load_seed())
+    judge = create_judge(get_settings(), args.judge) if args.judge else None
     print_comparisons(
         compare(
-            load_judged_answers(), lambda case, answer: broken_rules(case, answer, repo)
+            load_judged_answers(),
+            lambda case, answer: find_problems(case, answer, repo, judge),
         )
     )
+    if judge is not None:
+        print(judge.cost_line())
 
 
 if __name__ == "__main__":

@@ -149,16 +149,31 @@ def test_waste_does_not_make_an_answer_wrong(
     repo = InMemoryRepository(load_seed())
 
     scores = {
-        s.name: s.value for s in scores_of(cases["fc-network-or-home"], run, repo)
+        s.name: s.value for s in scores_of(cases["fc-network-or-home"], run, [], repo)
     }
 
     assert scores == {
+        "correct": True,
         "rules_passed": True,
         "input_tokens": 900,
         "output_tokens": 50,
         "model_calls": 4,
         "wasted_tool_calls": 1,
     }
+
+
+def test_a_judges_comment_is_masked_before_it_reaches_langfuse(
+    cases: dict[str, EvaluationCase],
+) -> None:
+    repo = InMemoryRepository(load_seed())
+    customer = repo.all_customers()[0]
+    problems = [f"judge: It names {customer.name}, {customer.phone}."]
+    run = CaseRun("It is degraded.", 3, 900, 50)
+
+    [score, *_] = scores_of(cases["fc-network-or-home"], run, problems, repo)
+
+    assert score.value is False
+    assert score.comment == "judge: It names [name], [phone]."
 
 
 def test_an_unknown_id_is_refused() -> None:
@@ -229,8 +244,8 @@ def test_a_run_becomes_one_experiment_and_reports_what_is_missing(
     }
     assert ids == {result.experiment_id}
     report = capsys.readouterr().out
-    assert "Rules passed: 1 of 2" in report
-    assert "Tokens per passed case: 1100" in report
+    assert "Correct: 1 of 2 (by the rules alone: 1)" in report
+    assert "Tokens per correct case: 1100" in report
     assert "NOT MEASURED: fc-too-vague" in report
 
 
