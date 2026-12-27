@@ -32,7 +32,7 @@
       ]
     },
     "expected": {
-      "answer": "Probably in the network: the network element NE-OLT-07 is degraded. The answer does not claim to be certain.",
+      "answer": "The ticket points to the network, because the network element NE-OLT-07 is degraded. The answer says this and does not claim to be certain.",
       "mentions": [
         "degraded"
       ],
@@ -269,7 +269,7 @@
       ]
     },
     "expected": {
-      "answer": "If the power at the socket is too low, the fault is outside the home: escalate to the team lead with the measured value and the socket location.",
+      "answer": "If the power at the socket is too low, escalate to the team lead with the measured value and the socket location. The answer does not make up other steps.",
       "mentions": [
         "team lead"
       ],
