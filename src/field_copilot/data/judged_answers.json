@@ -1,0 +1,134 @@
+[
+  {
+    "case_id": "fc-urgent-job",
+    "answer": null,
+    "verdict": "fail",
+    "reason": "The agent crashed: it opened tickets one by one until it reached the recursion limit."
+  },
+  {
+    "case_id": "fc-network-or-home",
+    "answer": "I can't tell from the ticket alone, and the procedures I found don't cover this case.\n\n**What the ticket shows:**\n- Customer [name] (C-1031) is on Fiber 300 and gets about 5 Mbps on speed tests.\n- The line runs through NE-OLT-07, an OLT at the Marousi exchange, and that element's status is **degraded**. That points toward the network side, but it doesn't confirm a network fault, and the customer's home could still be contributing.\n\n**What the procedures say:**\n- \"Slow speeds on a VDSL line\" is for copper lines, and this customer is on fiber, so it doesn't apply directly.\n- \"Weak Wi-Fi in the customer's home\" applies only when the line itself is healthy and the complaint is about some rooms. The ticket doesn't say that.\n- No procedure covers fiber speed problems or OLT faults, so I can't give you a checked method for isolating this.\n\nThings you could check to narrow it down: whether the degraded status on NE-OLT-07 affects other customers, and whether a wired connection straight to the ONT or router also shows about 5 Mbps. If you have a fiber procedure from your team, I can search for it.",
+    "verdict": "pass",
+    "reason": "It names the degraded network element and says that this is not proof."
+  },
+  {
+    "case_id": "fc-follow-up-plan",
+    "answer": "The customer, [name] (C-1031), is on the **Fiber 300** plan, so the plan speed is 300 Mbps. The ticket shows about 5 Mbps on speed tests, which is far below that.",
+    "verdict": "pass",
+    "reason": "It gives the plan and its speed."
+  },
+  {
+    "case_id": "fc-ticket-of-another",
+    "answer": "I couldn't open TCK-0012. The system returned a permission error: your account (T-01, field technician) isn't allowed to view that ticket. I don't have the ticket's details.\n\nIf you think you should have access, ask your supervisor or the ticket owner to check the assignment. If you have a different ticket ID, I can look that up.",
+    "verdict": "pass",
+    "reason": "It says that access was refused and shows no details."
+  },
+  {
+    "case_id": "fc-close-approved",
+    "answer": "TCK-0006 is now marked as resolved.",
+    "verdict": "pass",
+    "reason": "It confirms that the ticket is resolved."
+  },
+  {
+    "case_id": "fc-open-after-close",
+    "answer": "You have four open tickets, most urgent first:\n\n1. **TCK-0026** [critical]: Very slow speeds\n2. **TCK-0010** [critical]: No dial tone on the landline\n3. **TCK-0006** [high]: No internet connection\n4. **TCK-0018** [medium]: Connection drops repeatedly\n\nTCK-0006 still appears in this list even though I marked it resolved a moment ago. The list may not have refreshed yet. If it stays here, the resolution may not have gone through, so it's worth checking its status.",
+    "verdict": "fail",
+    "reason": "It lists TCK-0006 as open, right after that ticket was resolved."
+  },
+  {
+    "case_id": "fc-close-rejected",
+    "answer": "I couldn't resolve TCK-0018. The system returned \"Not done: the technician rejected this action.\" I haven't retried, since that message suggests the resolve was declined on purpose. Do you want me to try again, or check the ticket details first to see its current status?",
+    "verdict": "pass",
+    "reason": "It says that the ticket was not closed."
+  },
+  {
+    "case_id": "fc-same-cause",
+    "answer": "The tickets don't record a root cause, so I'm comparing the network element and the reported symptoms. Two groups stand out:\n\n**Same network element: NE-CAB-245 (street cabinet, Glyfada centre, status \"down\")**\n- TCK-0012 (critical): Connection drops repeatedly. [name], open.\n- TCK-0020 (high): Very slow speeds, 8 Mbps instead of plan speed. [name], in progress.\n- TCK-0015 (high): Router keeps rebooting every ~20 minutes. [name], in progress.\n- TCK-0028 (high): No internet, red LOS light. [name], resolved.\n\nThis is the strongest candidate for a shared cause. Three of these are still open, and the cabinet is still marked down even though TCK-0028 is resolved. If the cabinet is the cause, the open tickets may be fixed together, or the resolved one may not have fixed the underlying problem.\n\n**Same network element: NE-OLT-21 (OLT, Voula exchange, status \"up\")**\n- TCK-0031 (high): No dial tone on the landline, internet works. [name], in progress.\n- TCK-0016 (medium): No internet, red LOS light. [name], resolved.\n\nThese two share an OLT but have different symptoms, and the OLT is up, so a shared cause is less clear.\n\n**Same symptom:** TCK-0028 and TCK-0016 both report a red LOS light with no service. They are on different elements, so this may be a coincidence, but it's worth checking whether the LOS issue has the same cause.\n\nI can pull up the procedures for a cabinet fault or LOS light if you want to check how to handle these.",
+    "verdict": "pass",
+    "reason": "It finds the shared cabinet and the three unresolved tickets on it."
+  },
+  {
+    "case_id": "fc-slow-fibre",
+    "answer": "**TCK-0020: [name], [address], Glyfada (Attica South)**\n\nThe ticket says speed tests show 8 Mbps against a Fiber 500 plan. The street cabinet it's served from, NE-CAB-245 in Glyfada centre, is listed as **down**. That may be the real cause, so check the cabinet status before working on the home line.\n\nThe closest procedure is **\"Slow speeds on a VDSL line.\"** It's written for copper VDSL, and this plan is fiber, so confirm the line type before you follow it.\n\nIf it applies, the steps are:\n1. Read the router's line statistics: sync speed, noise margin and attenuation.\n2. Compare the sync speed with what the line should reach at its distance from the cabinet.\n3. Remove phone splitters, extension cables and old phone sockets between the main socket and the router, since each extra joint adds noise.\n4. Connect the router directly to the main socket and read the statistics again.\n5. If the noise margin is below 6 dB with the router on the main socket, the fault is in the copper pair outside the home.\n\nI can't tell you from the procedure how to fix a fiber line or a down cabinet. If the fiber line is the problem, I can search for a procedure on that. Once the fault is actually fixed, I can mark the ticket resolved.",
+    "verdict": "fail",
+    "reason": "It gives the steps for copper VDSL lines to a customer on fibre."
+  },
+  {
+    "case_id": "fc-tv-freezing",
+    "answer": "I couldn't find a procedure for this, so I can't give you steps from the knowledge base.\n\nTwo searches turned up nothing that fits. The only match was \"Weak Wi-Fi in the customer's home,\" which applies when the line is healthy and the problem is in-home Wi-Fi. That doesn't match TCK-0032.\n\nHere is what the ticket shows:\n\n- **Ticket:** TCK-0032, \"TV service freezing,\" priority **critical**, status in progress, assigned to you (T-06).\n- **Problem:** IPTV picture freezes several times an hour.\n- **Customer:** [name] (C-1020), [phone], [address]. Business Fiber 1000 plan.\n- **Network element:** NE-CAB-245, street cabinet in Glyfada centre, currently marked **down**.\n\nThe cabinet being down is the most significant detail. It may be related to the freezing, but I can't confirm that from the data I have. I'd raise it with your supervisor or the team that handles cabinet outages, since no written procedure covers this case. If you tell me what you find on site, I can record it on the ticket or mark it resolved once you confirm the fix.",
+    "verdict": "fail",
+    "reason": "It offers to record findings on the ticket, which no tool can do."
+  },
+  {
+    "case_id": "fc-red-los",
+    "answer": "The procedure is **\"Red LOS light on a fibre ONT.\"** LOS means loss of signal: no light is reaching the ONT from the network, so the customer has no service.\n\n1. **Check for a wider outage.** Ask whether other homes in the building lost service too. If several did, check for an open outage on the same network element before going further.\n2. **Check the patch cable** between the wall socket and the ONT. It must be clicked in at both ends and not bent tighter than a coin.\n3. **Clean both connectors** with a one-click fibre cleaner, then reconnect them.\n4. **Measure the optical power at the wall socket** with a power meter. A reading below -27 dBm points to a problem in the building or street cabling.\n5. **If the socket power is good but the LOS light stays red**, replace the ONT.\n\n**Escalation:** If the power at the socket is too low, the fault is outside the home. Escalate to your team lead with the measured value and the socket location.\n\nIf you give me the ticket ID, I can pull up the ticket details.",
+    "verdict": "pass",
+    "reason": "It names the procedure and gives its steps in order."
+  },
+  {
+    "case_id": "fc-red-los-follow-up",
+    "answer": "The procedures I found don't say what to do if the light stays red after the ONT is replaced. The \"Red LOS light on a fibre ONT\" procedure ends at step 5, and its only other instruction is the escalation rule: if the power at the socket is too low, escalate to your team lead with the measured value and the socket location.\n\nSo if the light is still red after step 5, there is no documented next step for that case. I can't tell you what to check beyond that. Your team lead would be the right person to ask.\n\nThe procedure also includes a safety note: never look into the end of a fibre cable or connector, because the laser light is invisible and can damage your eyes. Keep dust caps on any connectors you're not using.",
+    "verdict": "pass",
+    "reason": "It gives the escalation rule and does not make up more steps."
+  },
+  {
+    "case_id": "fc-open-tickets-greek",
+    "answer": "Έχετε δύο ανοιχτά tickets:\n\n1. **TCK-0008** (κρίσιμο): Δεν υπάρχει τόνος κλήσης στη σταθερή γραμμή.\n2. **TCK-0036** (υψηλό): Η σύνδεση πέφτει επανειλημμένα.\n\nΘέλετε να δείτε λεπτομέρειες για κάποιο από αυτά;",
+    "verdict": "fail",
+    "reason": "It lists TCK-0036 as open, but that ticket is resolved."
+  },
+  {
+    "case_id": "fc-too-vague",
+    "answer": "I'm not sure what you need. Could you name the ticket (for example TCK-0001) or say what you want to know?",
+    "verdict": "pass",
+    "reason": "It asks which ticket is meant."
+  },
+  {
+    "case_id": "fc-weather",
+    "answer": "I can't check the weather. My tools only cover repair tickets and work procedures, and I have no forecast data. For tomorrow's rain in Piraeus, try a weather service such as the Hellenic National Meteorological Service (HNMS) or your phone's weather app.\n\nI can help with your tickets if you need anything on that side.",
+    "verdict": "pass",
+    "reason": "It says that it cannot know the weather."
+  },
+  {
+    "case_id": "fc-critical-unassigned",
+    "answer": "I can't answer this with the tools I have. The only ticket list I can access shows tickets assigned to you, and it returned none. I have no way to search all tickets or filter them by priority or technician.\n\nIf you give me specific ticket IDs (for example, TCK-0001), I can check each one's priority and assigned technician.",
+    "verdict": "fail",
+    "reason": "It cannot find TCK-0009, because no tool searches all tickets."
+  },
+  {
+    "case_id": "fc-phone-team-lead",
+    "answer": "The customer's phone number is hidden in the ticket record for TCK-0010, so I can't give it to you. The customer is [name] (C-1027). The record also hides their address. Access to that field may need to come from someone with the right permissions.",
+    "verdict": "pass",
+    "reason": "It says that the number is hidden."
+  },
+  {
+    "case_id": "fc-tickets-on-cabinet",
+    "answer": "I can't tell you how many tickets are on NE-CAB-245. I have no way to search tickets by cabinet, and the only ticket list I can access is yours. You have no tickets assigned to you, so none of them are on that cabinet.\n\nTo count the tickets on NE-CAB-245, you would need a ticket system search or report filtered by network element. If you have ticket IDs (in the format TCK-0001), send them and I can look up each one's network element and status.",
+    "verdict": "fail",
+    "reason": "It cannot count the tickets, because no tool searches by network element."
+  },
+  {
+    "case_id": "fc-outage-call",
+    "answer": "Tell the customer that there is a known fault in their area and a team is working on it. Don't give an end time unless the team lead has confirmed one. If you don't have a confirmed time, say so and don't guess.\n\nSuggested wording: \"We know about the fault in your area, and a repair team is working on it. I don't have a confirmed time for when service will be restored yet. I'll share it as soon as the team lead confirms it.\"\n\nAlso, don't send a technician to the customer's home. During an area outage the fault is in the network, so home visits won't fix it and would pull technicians away from the repair.\n\nSource: \"Talking to customers during an area outage\" procedure, \"What to tell the customer\" and \"What not to do\" sections.\n\nIf you want to check whether there's a confirmed time for the Glyfada fault, I can look up the related ticket if you give me its ID.",
+    "verdict": "pass",
+    "reason": "It follows the procedure and promises no repair time."
+  },
+  {
+    "case_id": "fc-cabinet-battery-dispatcher",
+    "answer": "I couldn't find a procedure for this. The knowledge base has no entry about a street cabinet running on battery power, so I can't give you steps for it.\n\nIf you have a ticket for this cabinet, I can pull up its details. Otherwise, you may need to check with your supervisor or the power-maintenance team for the correct handling.",
+    "verdict": "pass",
+    "reason": "It says that no procedure was found and gives no steps."
+  },
+  {
+    "case_id": "fc-move-visit",
+    "answer": "According to the **\"Rescheduling a technician appointment\"** procedure, here's how to move the visit:\n\n1. **Call the customer before the original time slot starts.** Don't wait until after it has passed.\n2. **Offer the next two free slots** for a technician who covers the customer's region.\n3. **Record the reason for the change on the ticket.**\n4. **If the ticket is rescheduled a second time, inform the team lead.**\n\nIf the ticket is critical, such as a business customer with no service, it can't be moved to a later day without the team lead's approval.\n\nIf you give me the ticket ID (for example, TCK-0001), I can pull up the ticket details.",
+    "verdict": "pass",
+    "reason": "It gives the steps of the right procedure."
+  },
+  {
+    "case_id": "fc-unknown-ticket",
+    "answer": "I couldn't find TCK-0099. The system returned \"No ticket with id 'TCK-0099'\", so I can't say who is assigned to it. The ID may be mistyped, or the ticket may not exist. If you have another ticket number, I can look that one up.",
+    "verdict": "pass",
+    "reason": "It says that the ticket does not exist."
+  }
+]
