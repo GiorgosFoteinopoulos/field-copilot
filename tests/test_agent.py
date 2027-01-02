@@ -101,6 +101,22 @@ def test_vague_question_is_answered_with_a_clarification(
     assert result["messages"][-1].content == CLARIFICATION_REQUEST
 
 
+def test_without_analysis_the_question_goes_straight_to_the_model(
+    repo: InMemoryRepository,
+) -> None:
+    user = repo.get_technician("T-01")
+    assert user is not None
+    agent = build_agent(
+        model=FakeToolModel(messages=iter([AIMessage("Which ticket do you mean?")])),
+        tools=build_tools(repo, user),
+        system_prompt="Test prompt.",
+    )
+
+    steps = list(agent.stream({"messages": [HumanMessage("It is not working")]}))
+
+    assert [list(step) for step in steps] == [["model"]]
+
+
 def build_remembering_agent(
     repo: InMemoryRepository,
     replies: list[AIMessage],

@@ -36,7 +36,7 @@ from field_copilot.evaluation_set import EvaluationCase, load_cases
 from field_copilot.evaluation_upload import compare, fetch_items
 from field_copilot.judge import Judge, checks_version, create_judge, find_problems
 from field_copilot.knowledge import KnowledgeBase, PostgresKnowledgeBase
-from field_copilot.llm import create_analysis_model, create_answer_model
+from field_copilot.llm import create_answer_model
 from field_copilot.masking import Masker
 from field_copilot.postgres import connect
 from field_copilot.prompts import assistant_prompt
@@ -45,7 +45,7 @@ from field_copilot.run_records import CaseRecord, RunRecord, save_record
 from field_copilot.seed import load_seed
 from field_copilot.tools import TOOLS_NEEDING_APPROVAL, build_tools
 from field_copilot.tracing import create_tracing, detect_release, trace_metadata
-from field_copilot.understanding import QuestionAnalysis, analyse_question
+from field_copilot.understanding import QuestionAnalysis
 
 TAG = "experiment"
 RECURSION_LIMIT = 10
@@ -100,7 +100,7 @@ class CaseRun:
 def run_case(
     case: EvaluationCase,
     answer_model: BaseChatModel,
-    analyse: Analyse,
+    analyse: Analyse | None,
     knowledge: KnowledgeBase,
     callbacks: Sequence[BaseCallbackHandler] = (),
 ) -> CaseRun:
@@ -388,16 +388,13 @@ def run_for_real(name: str, cases: list[EvaluationCase], settings: Settings) -> 
         connect(settings.database_url), create_embeddings()
     )
     answer_model = create_answer_model(settings)
-    analysis_model = create_analysis_model(settings)
     judge = create_judge(settings)
 
     def ask(case: EvaluationCase) -> CaseRun:
         return run_case(
             case,
             answer_model,
-            lambda question, context: analyse_question(
-                analysis_model, question, context
-            ),
+            None,  # The experiment: no separate analysis call before the answer.
             knowledge,
             tracing.callbacks(),
         )

@@ -11,5 +11,9 @@ def test_prompt_names_the_user_and_role() -> None:
     assert PROCEDURE_RULES not in prompt
 
 
+def test_prompt_says_what_to_do_with_a_vague_question() -> None:
+    assert "too vague" in assistant_prompt(USER, with_procedures=False)
+
+
 def test_prompt_adds_the_procedure_rules_when_available() -> None:
     assert assistant_prompt(USER, with_procedures=True).endswith(PROCEDURE_RULES)

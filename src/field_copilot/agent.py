@@ -1,4 +1,8 @@
-"""The agent as a LangGraph graph: understand, then either clarify or use the model and tools."""
+"""The agent as a LangGraph graph: the model and its tools, in a loop.
+
+With `analyse`, a separate step first decides whether the question is too vague. Without
+it, the question goes straight to the model, which asks for clarification itself.
+"""
 
 from collections.abc import Callable
 from typing import Annotated, Literal, TypedDict
@@ -67,7 +71,7 @@ def build_agent(
     model: BaseChatModel,
     tools: list[BaseTool],
     system_prompt: str,
-    analyse: Callable[[str, str], QuestionAnalysis],
+    analyse: Callable[[str, str], QuestionAnalysis] | None = None,
     checkpointer: BaseCheckpointSaver | None = None,
     needs_approval: frozenset[str] = frozenset(),
 ) -> CompiledStateGraph:
@@ -75,6 +79,7 @@ def build_agent(
     tools_by_name = {t.name: t for t in tools}
 
     def understand(state: AgentState) -> dict[str, QuestionAnalysis]:
+        assert analyse is not None
         *earlier, question = state["messages"]
         assert isinstance(question, HumanMessage)
         context = describe_conversation(earlier)
@@ -127,17 +132,21 @@ def build_agent(
         return Command(goto="model", update={"messages": rejections})
 
     graph = StateGraph(AgentState)
-    graph.add_node("understand", understand)
-    graph.add_node("clarify", clarify)
     graph.add_node("model", call_model)
     graph.add_node("tools", run_tools)
     graph.add_node("approve", approve)
 
-    graph.add_edge(START, "understand")
-    graph.add_conditional_edges(
-        "understand", route_after_understanding, ["clarify", "model"]
-    )
-    graph.add_edge("clarify", END)
+    if analyse is None:
+        graph.add_edge(START, "model")
+    else:
+        graph.add_node("understand", understand)
+        graph.add_node("clarify", clarify)
+        graph.add_edge(START, "understand")
+        graph.add_conditional_edges(
+            "understand", route_after_understanding, ["clarify", "model"]
+        )
+        graph.add_edge("clarify", END)
+
     graph.add_conditional_edges("model", route_after_model, ["tools", "approve", END])
     graph.add_edge("tools", "model")
     return graph.compile(checkpointer=checkpointer)

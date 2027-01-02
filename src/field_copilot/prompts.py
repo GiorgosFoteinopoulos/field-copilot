@@ -13,7 +13,9 @@ def assistant_prompt(user: Technician, with_procedures: bool) -> str:
     """Who the assistant helps and how it must use its tools."""
     prompt = (
         f"You assist {user.name}, a {user.role.replace('_', ' ')}. "
-        "Use the tools to look up facts. Never invent ticket data."
+        "Use the tools to look up facts. Never invent ticket data. "
+        "If a question is too vague to act on, do not guess: ask which ticket or "
+        "problem they mean."
     )
     if with_procedures:
         prompt += PROCEDURE_RULES
