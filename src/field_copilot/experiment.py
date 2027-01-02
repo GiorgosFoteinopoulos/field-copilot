@@ -41,6 +41,7 @@ from field_copilot.masking import Masker
 from field_copilot.postgres import connect
 from field_copilot.prompts import assistant_prompt
 from field_copilot.repository import InMemoryRepository
+from field_copilot.run_records import CaseRecord, RunRecord, save_record
 from field_copilot.seed import load_seed
 from field_copilot.tools import TOOLS_NEEDING_APPROVAL, build_tools
 from field_copilot.tracing import create_tracing, detect_release, trace_metadata
@@ -342,6 +343,31 @@ def print_results(
         print("Do not compare this run with another one. Fix the error and run again.")
 
 
+def to_record(
+    name: str,
+    run_name: str,
+    versions: Mapping[str, str],
+    checked: Mapping[str, CheckedRun],
+) -> RunRecord:
+    """The run as it is saved: the numbers as measured, the texts masked."""
+    masker = Masker(load_seed().customers)
+    cases = {
+        case_id: CaseRecord(
+            correct=not found.problems,
+            problems=[masker.mask_text(problem) for problem in found.problems],
+            answer=None
+            if found.run.answer is None
+            else masker.mask_text(found.run.answer),
+            model_calls=found.run.model_calls,
+            input_tokens=found.run.input_tokens,
+            output_tokens=found.run.output_tokens,
+            tools=[tool for tool, _ in found.run.last_tools],
+        )
+        for case_id, found in checked.items()
+    }
+    return RunRecord(name=name, run_name=run_name, cases=cases, **versions)
+
+
 def list_cases(cases: list[EvaluationCase]) -> None:
     for case in cases:
         print(f"{case.id:30} {case.input.user_id}  {case.input.questions[-1]}")
@@ -377,6 +403,7 @@ def run_for_real(name: str, cases: list[EvaluationCase], settings: Settings) -> 
         )
 
     version = code_version()
+    versions = {"code": version, "model": settings.model_name, "judge": judge.name}
     print(f"Code {version}, model {settings.model_name}, {len(cases)} cases")
     try:
         result, checked = run_experiment(
@@ -384,7 +411,7 @@ def run_for_real(name: str, cases: list[EvaluationCase], settings: Settings) -> 
             name,
             cases,
             ask,
-            {"code": version, "model": settings.model_name, "judge": judge.name},
+            versions,
             judge,
         )
     finally:
@@ -396,6 +423,8 @@ def run_for_real(name: str, cases: list[EvaluationCase], settings: Settings) -> 
         print(result.experiment_url)
     if len(checked) < len(cases):
         raise SystemExit(1)
+    path = save_record(to_record(name, result.run_name, versions, checked))
+    print(f"Saved: {path}")
 
 
 def main() -> None:
