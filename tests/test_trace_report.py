@@ -12,7 +12,6 @@ from langfuse.api.observations.types.observations_v2response import (
 from field_copilot.token_usage import TokenUsage
 from field_copilot.trace_report import (
     fetch_observations,
-    intent_of,
     percentile,
     print_report,
     print_totals,
@@ -20,7 +19,6 @@ from field_copilot.trace_report import (
 )
 
 START = datetime(2026, 12, 17, 20, 0, tzinfo=UTC)
-TICKET = '{"analysis": {"intent": "ticket_details", "ticket_id": "TCK-0001"}}'
 
 
 def step(trace_id: str, type_: str, name: str, **fields: Any) -> ObservationV2:
@@ -50,8 +48,6 @@ def generation(trace_id: str, input_tokens: int = 100) -> ObservationV2:
 def a_normal_ticket_question(trace_id: str) -> list[ObservationV2]:
     return [
         step(trace_id, "CHAIN", "LangGraph", is_root_observation=True, latency=2.5),
-        step(trace_id, "CHAIN", "understand", output=TICKET),
-        generation(trace_id, 100),
         generation(trace_id, 200),
         step(trace_id, "TOOL", "get_ticket_details", input='{"ticket_id": "1"}'),
         generation(trace_id, 300),
@@ -61,9 +57,9 @@ def a_normal_ticket_question(trace_id: str) -> list[ObservationV2]:
 def test_a_normal_question_is_summarised_without_problems() -> None:
     [summary] = summarise(a_normal_ticket_question("t1"))
 
-    assert summary.intent == "ticket_details"
-    assert summary.model_calls == 3
-    assert summary.tokens == TokenUsage(fresh_input=600, output=30)
+    assert summary.first_tool == "get_ticket_details"
+    assert summary.model_calls == 2
+    assert summary.tokens == TokenUsage(fresh_input=500, output=20)
     assert summary.seconds == 2.5
     assert summary.problems == []
 
@@ -73,20 +69,21 @@ def test_more_model_calls_than_the_budget_is_flagged() -> None:
 
     [summary] = summarise(steps)
 
-    assert summary.problems == ["4 model calls (budget 3)"]
+    assert summary.problems == ["3 model calls (budget 2)"]
 
 
-def test_three_model_calls_are_normal_for_every_intent() -> None:
-    steps = a_normal_ticket_question("t1")
-    steps[1] = step(
-        "t1", "CHAIN", "understand", output='{"analysis": {"intent": "other"}}'
-    )
+def test_the_first_tool_is_the_earliest_one_whatever_the_order_of_the_api() -> None:
+    later = START + timedelta(seconds=5)
+    steps = [
+        step("t1", "TOOL", "get_ticket_details", start_time=later),
+        step("t1", "TOOL", "list_my_tickets"),
+    ]
 
     [summary] = summarise(steps)
+    [no_tools] = summarise([generation("t2")])
 
-    assert summary.intent == "other"
-    assert summary.model_calls == 3
-    assert summary.problems == []
+    assert summary.first_tool == "list_my_tickets"
+    assert no_tools.first_tool == "-"
 
 
 def test_the_same_tool_with_the_same_input_twice_is_flagged() -> None:
@@ -159,12 +156,6 @@ def test_traces_are_kept_apart_and_newest_first() -> None:
     assert [s.trace_id for s in summaries] == ["t2", "t1"]
 
 
-def test_an_unreadable_understand_output_means_an_unknown_intent() -> None:
-    assert intent_of(None) == "unknown"
-    assert intent_of("not json") == "unknown"
-    assert intent_of('{"other": 1}') == "unknown"
-
-
 def test_the_report_shows_cached_tokens_and_warns_about_unknown_kinds(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
@@ -182,16 +173,16 @@ def test_every_page_is_fetched() -> None:
     client = MagicMock()
     client.api.observations.get_many.side_effect = [
         ObservationsV2Response(
-            data=a_normal_ticket_question("t1")[:3],
+            data=a_normal_ticket_question("t1")[:2],
             meta=ObservationsV2Meta(cursor="page-2"),
         ),
         ObservationsV2Response(
-            data=a_normal_ticket_question("t1")[3:], meta=ObservationsV2Meta()
+            data=a_normal_ticket_question("t1")[2:], meta=ObservationsV2Meta()
         ),
     ]
 
     observations = fetch_observations(client, START, environment=None)
 
-    assert len(observations) == 6
+    assert len(observations) == 4
     second_call = client.api.observations.get_many.call_args_list[1]
     assert second_call.kwargs["cursor"] == "page-2"

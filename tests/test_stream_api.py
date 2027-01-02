@@ -7,20 +7,15 @@ from fakes import FakeToolModel
 from fastapi.testclient import TestClient
 from langchain_core.messages import AIMessage
 
-from field_copilot.agent import CLARIFICATION_REQUEST, create_memory_checkpointer
+from field_copilot.agent import create_memory_checkpointer
 from field_copilot.api import (
     app,
-    get_analyse,
     get_chat_model,
     get_checkpointer,
     get_knowledge_base,
     get_repository,
 )
 from field_copilot.repository import InMemoryRepository
-from field_copilot.understanding import Intent, QuestionAnalysis
-
-CLEAR = QuestionAnalysis(intent=Intent.TICKET_DETAILS, needs_clarification=False)
-VAGUE = QuestionAnalysis(intent=Intent.OTHER, needs_clarification=True)
 
 ASK_TO_RESOLVE = AIMessage(
     content="",
@@ -36,20 +31,12 @@ def model() -> FakeToolModel:
 
 
 @pytest.fixture
-def analysis() -> list[QuestionAnalysis]:
-    return [CLEAR]
-
-
-@pytest.fixture
-def client(
-    repo: InMemoryRepository, model: FakeToolModel, analysis: list[QuestionAnalysis]
-) -> Iterator[TestClient]:
+def client(repo: InMemoryRepository, model: FakeToolModel) -> Iterator[TestClient]:
     checkpointer = create_memory_checkpointer()
     app.dependency_overrides[get_repository] = lambda: repo
     app.dependency_overrides[get_chat_model] = lambda: model
     app.dependency_overrides[get_checkpointer] = lambda: checkpointer
     app.dependency_overrides[get_knowledge_base] = lambda: None
-    app.dependency_overrides[get_analyse] = lambda: lambda q, c: analysis[0]
     yield TestClient(app)
     app.dependency_overrides.clear()
 
@@ -82,17 +69,6 @@ def test_answer_arrives_in_pieces(client: TestClient, model: FakeToolModel) -> N
     assert len(tokens) > 1
     assert "".join(tokens) == "The OLT is degraded."
     assert events[-1] == ("done", {})
-
-
-def test_clarification_is_streamed_too(
-    client: TestClient, analysis: list[QuestionAnalysis]
-) -> None:
-    analysis[0] = VAGUE
-
-    events = stream(client, "Help")
-
-    tokens = [data["text"] for event, data in events if event == "token"]
-    assert "".join(tokens) == CLARIFICATION_REQUEST
 
 
 def test_pending_action_is_announced(client: TestClient, model: FakeToolModel) -> None:

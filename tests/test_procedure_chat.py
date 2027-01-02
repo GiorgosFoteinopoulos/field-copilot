@@ -10,7 +10,6 @@ from langchain_core.messages import AIMessage
 from field_copilot.agent import create_memory_checkpointer
 from field_copilot.api import (
     app,
-    get_analyse,
     get_chat_model,
     get_checkpointer,
     get_knowledge_base,
@@ -19,9 +18,6 @@ from field_copilot.api import (
 from field_copilot.knowledge import SearchHit
 from field_copilot.models import Role
 from field_copilot.repository import InMemoryRepository
-from field_copilot.understanding import Intent, QuestionAnalysis
-
-HOW_TO = QuestionAnalysis(intent=Intent.PROCEDURE, needs_clarification=False)
 
 HIT = SearchHit(
     procedure_id="ont-red-los",
@@ -54,7 +50,6 @@ def client(
     app.dependency_overrides[get_repository] = lambda: repo
     app.dependency_overrides[get_chat_model] = lambda: model
     app.dependency_overrides[get_checkpointer] = lambda: checkpointer
-    app.dependency_overrides[get_analyse] = lambda: lambda question, context: HOW_TO
     app.dependency_overrides[get_knowledge_base] = lambda: knowledge
     yield TestClient(app)
     app.dependency_overrides.clear()

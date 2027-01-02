@@ -20,7 +20,7 @@ from field_copilot.agent import build_agent, create_memory_checkpointer
 from field_copilot.config import get_settings
 from field_copilot.embeddings import create_embeddings
 from field_copilot.knowledge import KnowledgeBase, PostgresKnowledgeBase
-from field_copilot.llm import create_analysis_model, create_answer_model
+from field_copilot.llm import create_answer_model
 from field_copilot.models import Technician
 from field_copilot.postgres import connect
 from field_copilot.prompts import assistant_prompt
@@ -32,7 +32,6 @@ from field_copilot.tracing import (
     shutdown_tracing,
     trace_metadata,
 )
-from field_copilot.understanding import analyse_question
 
 TAG = "error-analysis"
 """Every trace of this script carries this tag, to find them in Langfuse."""
@@ -136,14 +135,10 @@ def run_conversation(
     # A fresh copy, so that a ticket resolved here is still open for the next user.
     repo = InMemoryRepository(load_seed())
     user = find_user(repo, conversation.user_id)
-    analysis_model = create_analysis_model(settings)
     agent = build_agent(
         model=create_answer_model(settings),
         tools=build_tools(repo, user, knowledge),
         system_prompt=assistant_prompt(user, with_procedures=True),
-        analyse=lambda question, context: analyse_question(
-            analysis_model, question, context
-        ),
         checkpointer=create_memory_checkpointer(),
         needs_approval=TOOLS_NEEDING_APPROVAL,
     )

@@ -11,7 +11,6 @@ from langchain_core.messages import AIMessage
 from field_copilot.agent import create_memory_checkpointer
 from field_copilot.api import (
     app,
-    get_analyse,
     get_chat_model,
     get_checkpointer,
     get_knowledge_base,
@@ -22,9 +21,7 @@ from field_copilot.masking import Masker
 from field_copilot.models import Technician
 from field_copilot.repository import InMemoryRepository
 from field_copilot.tracing import Tracing
-from field_copilot.understanding import Intent, QuestionAnalysis
 
-CLEAR = QuestionAnalysis(intent=Intent.OTHER, needs_clarification=False)
 TRACE_ID = "0123456789abcdef0123456789abcdef"
 
 
@@ -62,7 +59,6 @@ def client(repo: InMemoryRepository, tracing: FakeTracing) -> Iterator[TestClien
     app.dependency_overrides[get_chat_model] = lambda: model
     app.dependency_overrides[get_checkpointer] = lambda: checkpointer
     app.dependency_overrides[get_knowledge_base] = lambda: None
-    app.dependency_overrides[get_analyse] = lambda: lambda question, context: CLEAR
     app.dependency_overrides[get_tracing] = lambda: tracing
     yield TestClient(app)
     app.dependency_overrides.clear()

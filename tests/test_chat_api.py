@@ -8,7 +8,6 @@ from langchain_core.messages import AIMessage
 from field_copilot.agent import create_memory_checkpointer
 from field_copilot.api import (
     app,
-    get_analyse,
     get_chat_model,
     get_checkpointer,
     get_knowledge_base,
@@ -16,9 +15,6 @@ from field_copilot.api import (
 )
 from field_copilot.models import TicketStatus
 from field_copilot.repository import InMemoryRepository
-from field_copilot.understanding import Intent, QuestionAnalysis
-
-CLEAR = QuestionAnalysis(intent=Intent.TICKET_DETAILS, needs_clarification=False)
 
 ASK_TO_RESOLVE = AIMessage(
     content="",
@@ -40,7 +36,6 @@ def client(repo: InMemoryRepository, model: CountingFakeModel) -> Iterator[TestC
     app.dependency_overrides[get_chat_model] = lambda: model
     app.dependency_overrides[get_checkpointer] = lambda: checkpointer
     app.dependency_overrides[get_knowledge_base] = lambda: None
-    app.dependency_overrides[get_analyse] = lambda: lambda question, context: CLEAR
     yield TestClient(app)
     app.dependency_overrides.clear()
 

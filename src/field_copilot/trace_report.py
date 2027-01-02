@@ -9,7 +9,6 @@ Run it with:  uv run python -m field_copilot.trace_report --hours 24
 """
 
 import argparse
-import json
 import math
 from collections import Counter, defaultdict
 from collections.abc import Iterable, Sequence
@@ -22,8 +21,8 @@ from langfuse.api.commons.types.observation_v2 import ObservationV2
 from field_copilot.config import get_settings
 from field_copilot.token_usage import TokenUsage, read_usage, unknown_keys
 
-MODEL_CALL_BUDGET = 3
-"""Model calls a question should need: the analysis, choosing a tool, the answer."""
+MODEL_CALL_BUDGET = 2
+"""Model calls a question should need: choosing a tool, and the answer."""
 
 
 @dataclass
@@ -32,7 +31,6 @@ class TraceSummary:
 
     trace_id: str
     started: datetime
-    intent: str = "unknown"
     model_calls: int = 0
     tool_calls: list[tuple[str, str]] = field(default_factory=list)
     tokens: TokenUsage = field(default_factory=TokenUsage)
@@ -42,6 +40,11 @@ class TraceSummary:
     crashed: bool = False
     tool_errors: int = 0
     step_errors: int = 0
+
+    @property
+    def first_tool(self) -> str:
+        """What the question was about, as far as the first tool shows it."""
+        return self.tool_calls[0][0] if self.tool_calls else "-"
 
     @property
     def repeated_tools(self) -> list[str]:
@@ -63,14 +66,6 @@ class TraceSummary:
         return found
 
 
-def intent_of(output: object) -> str:
-    """The intent the understand step decided, read from its recorded output."""
-    try:
-        return json.loads(str(output))["analysis"]["intent"]
-    except (ValueError, KeyError, TypeError):
-        return "unknown"
-
-
 def summarise(observations: Iterable[ObservationV2]) -> list[TraceSummary]:
     """One summary per trace, newest first."""
     by_trace: dict[str, list[ObservationV2]] = defaultdict(list)
@@ -83,9 +78,7 @@ def summarise(observations: Iterable[ObservationV2]) -> list[TraceSummary]:
         summary = TraceSummary(
             trace_id=trace_id, started=min(step.start_time for step in steps)
         )
-        for step in steps:
-            if step.name == "understand":
-                summary.intent = intent_of(step.output)
+        for step in sorted(steps, key=lambda s: s.start_time):
             if step.is_root_observation:
                 summary.seconds = step.latency or 0.0
                 summary.crashed = step.level == "ERROR"
@@ -147,13 +140,13 @@ def create_api_client() -> Langfuse:
 
 def print_report(summaries: list[TraceSummary]) -> None:
     print(
-        f"{'started':16}  {'intent':15} {'model':>5} {'tools':>5} {'t.err':>5} "
+        f"{'started':16}  {'first tool':18} {'model':>5} {'tools':>5} {'t.err':>5} "
         f"{'in tok':>7} {'c.read':>7} {'c.write':>7} {'out tok':>7} "
         f"{'cost $':>9} {'sec':>5}  problems"
     )
     for s in summaries:
         print(
-            f"{s.started.astimezone():%Y-%m-%d %H:%M}  {s.intent:15} {s.model_calls:5} "
+            f"{s.started.astimezone():%Y-%m-%d %H:%M}  {s.first_tool:18} {s.model_calls:5} "
             f"{len(s.tool_calls):5} {s.tool_errors:5} "
             f"{s.tokens.input:7} {s.tokens.cache_read:7} "
             f"{s.tokens.cache_write:7} {s.tokens.output:7} "

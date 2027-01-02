@@ -1,7 +1,7 @@
 """The HTTP API: the same rules as the agent, reached over HTTP instead of a terminal."""
 
 import json
-from collections.abc import AsyncIterator, Callable, Iterator
+from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager
 from functools import lru_cache
 from typing import Annotated, Any
@@ -21,7 +21,7 @@ from field_copilot.agent import build_agent, create_memory_checkpointer
 from field_copilot.config import get_settings
 from field_copilot.embeddings import create_embeddings
 from field_copilot.knowledge import KnowledgeBase, PostgresKnowledgeBase
-from field_copilot.llm import create_analysis_model, create_answer_model
+from field_copilot.llm import create_answer_model
 from field_copilot.models import Technician, Ticket
 from field_copilot.postgres import (
     PostgresRepository,
@@ -35,7 +35,6 @@ from field_copilot.seed import load_seed
 from field_copilot.services import RecordNotFoundError, TicketContext
 from field_copilot.tools import TOOLS_NEEDING_APPROVAL, build_tools
 from field_copilot.tracing import Tracing, create_tracing, trace_metadata
-from field_copilot.understanding import QuestionAnalysis, analyse_question
 
 
 @asynccontextmanager
@@ -92,8 +91,6 @@ class FeedbackRequest(BaseModel):
 
 # ---------- Dependencies ----------
 
-Analyse = Callable[[str, str], QuestionAnalysis]
-
 
 @lru_cache
 def get_repository() -> FieldRepository:
@@ -133,18 +130,6 @@ def get_chat_model() -> BaseChatModel:
     return create_answer_model(get_settings())
 
 
-@lru_cache
-def get_analysis_model() -> BaseChatModel:
-    """The model that works out what the user wants."""
-    return create_analysis_model(get_settings())
-
-
-def get_analyse(
-    model: Annotated[BaseChatModel, Depends(get_analysis_model)],
-) -> Analyse:
-    return lambda question, context: analyse_question(model, question, context)
-
-
 def get_current_user(
     x_user_id: Annotated[str, Header()],
     repo: Annotated[FieldRepository, Depends(get_repository)],
@@ -164,7 +149,6 @@ def get_agent(
     repo: RepositoryDep,
     user: CurrentUser,
     model: Annotated[BaseChatModel, Depends(get_chat_model)],
-    analyse: Annotated[Analyse, Depends(get_analyse)],
     checkpointer: Annotated[BaseCheckpointSaver, Depends(get_checkpointer)],
     knowledge: Annotated[KnowledgeBase | None, Depends(get_knowledge_base)],
 ) -> CompiledStateGraph:
@@ -173,7 +157,6 @@ def get_agent(
         model=model,
         tools=build_tools(repo, user, knowledge),
         system_prompt=assistant_prompt(user, with_procedures=knowledge is not None),
-        analyse=analyse,
         checkpointer=checkpointer,
         needs_approval=TOOLS_NEEDING_APPROVAL,
     )
@@ -231,9 +214,6 @@ def to_response(
     )
 
 
-STREAMED_NODES = {"model", "clarify"}
-
-
 def sse(event: str, data: dict[str, Any]) -> str:
     """Format one server-sent event."""
     return f"event: {event}\ndata: {json.dumps(data)}\n\n"
@@ -253,7 +233,7 @@ def stream_events(
         if mode == "messages" and isinstance(chunk, tuple):
             piece, metadata = chunk
             if (
-                metadata.get("langgraph_node") in STREAMED_NODES
+                metadata.get("langgraph_node") == "model"
                 and isinstance(piece, AIMessage)
                 and piece.text
             ):

@@ -1,4 +1,4 @@
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from typing import Any
 
 from langchain_core.callbacks import CallbackManagerForLLMRun
@@ -331,3 +331,33 @@ def test_read_only_tools_need_no_approval(repo: InMemoryRepository) -> None:
 
     assert "__interrupt__" not in result
     assert result["messages"][-1].text == "Done."
+
+
+def test_an_old_conversation_waiting_for_approval_continues_without_analysis(
+    repo: InMemoryRepository,
+) -> None:
+    """Conversations saved before the analysis call was removed must still work."""
+    user = repo.get_technician("T-01")
+    assert user is not None
+    checkpointer = create_memory_checkpointer()
+
+    def agent(
+        reply: AIMessage,
+        analyse: Callable[[str, str], QuestionAnalysis] | None = None,
+    ) -> CompiledStateGraph:
+        return build_agent(
+            model=FakeToolModel(messages=iter([reply])),
+            tools=build_tools(repo, user),
+            system_prompt="Test prompt.",
+            analyse=analyse,
+            checkpointer=checkpointer,
+            needs_approval=TOOLS_NEEDING_APPROVAL,
+        )
+
+    before = agent(ASK_TO_RESOLVE, analyse=lambda question, context: CLEAR)
+    before.invoke({"messages": [HumanMessage("It's fixed")]}, thread("t1"))
+    after = agent(AIMessage("TCK-0001 is resolved."))
+    result = after.invoke(Command(resume=True), thread("t1"))
+
+    assert result["messages"][-1].text == "TCK-0001 is resolved."
+    assert ticket_status(repo) is TicketStatus.RESOLVED
