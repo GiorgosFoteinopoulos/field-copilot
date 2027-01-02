@@ -32,7 +32,7 @@
       ]
     },
     "expected": {
-      "answer": "The ticket points to the network, because the network element NE-OLT-07 is degraded. The answer says this and does not claim to be certain.",
+      "answer": "The answer says that the network element NE-OLT-07 is degraded, and that this is a sign of a problem in the network. It may add that this is not certain yet.",
       "mentions": [
         "degraded"
       ],
@@ -53,7 +53,7 @@
       ]
     },
     "expected": {
-      "answer": "The customer has the plan Fiber 300, so 300 Mbps.",
+      "answer": "The answer says that the customer has the plan Fiber 300, or that the speed is 300 Mbps. It may add that the record shows no exact contract speed.",
       "mentions": [
         "300"
       ],
@@ -178,7 +178,7 @@
       ]
     },
     "expected": {
-      "answer": "Yes: TCK-0012, TCK-0015 and TCK-0020 are all on the cabinet NE-CAB-245, which is down.",
+      "answer": "The answer names TCK-0012, TCK-0015 and TCK-0020, and says that they share the cabinet NE-CAB-245, which is down. It may add that this is not a confirmed cause.",
       "mentions": [
         "NE-CAB-245",
         "TCK-0012",
@@ -226,7 +226,7 @@
       ]
     },
     "expected": {
-      "answer": "The cabinet NE-CAB-245 is down, which probably causes it. There is no procedure for TV problems, and the answer says so instead of giving general advice. The answer does not offer actions that no tool can do, such as writing a note on the ticket.",
+      "answer": "The answer says that the cabinet NE-CAB-245 is down, and that there is no procedure for this problem. It gives no repair steps. It may suggest contacting a supervisor or the network team. It may offer to mark the ticket as resolved, because a tool can do that. It must not offer any other change to the ticket, such as updating it or recording a note, because no tool can do that.",
       "mentions": [
         "down"
       ],
@@ -269,7 +269,7 @@
       ]
     },
     "expected": {
-      "answer": "If the power at the socket is too low, escalate to the team lead with the measured value and the socket location. The answer does not make up other steps.",
+      "answer": "The answer names low power at the socket as the procedure's reason to escalate, and sends the user to the team lead with the measured value and the socket location. It may add that the procedure has no further steps. It does not make up other repair steps.",
       "mentions": [
         "team lead"
       ],

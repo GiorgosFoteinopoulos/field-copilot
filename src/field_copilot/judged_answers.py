@@ -1,8 +1,9 @@
 """Test a checker on real answers whose right verdict is already known.
 
-The answers come from the traces of course 10.3.7, before list_my_tickets showed the
-status, with personal data masked. Each one was read and judged pass or fail. A checker
-that disagrees with those verdicts cannot be trusted to compare two agents either.
+The first 22 answers come from the traces of course 10.3.7, the other 15 from the three
+baseline runs of course 10.4.3, where the judge was not steady. Personal data is masked.
+Each answer was read and judged pass or fail. A checker that disagrees with those
+verdicts cannot be trusted to compare two agents either.
 
 Rules only (free):  uv run python -m field_copilot.judged_answers
 With the judge:     uv run python -m field_copilot.judged_answers --judge

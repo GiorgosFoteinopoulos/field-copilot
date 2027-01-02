@@ -41,6 +41,9 @@ class RunRecord(BaseModel):
     code: str
     model: str
     judge: str
+    checks: str = "first"
+    """The fingerprint of the evaluation set and the judge's instructions. Runs saved
+    before this field existed used the first version."""
     cases: Mapping[str, CaseRecord]
 
     @property

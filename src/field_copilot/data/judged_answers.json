@@ -130,5 +130,95 @@
     "answer": "I couldn't find TCK-0099. The system returned \"No ticket with id 'TCK-0099'\", so I can't say who is assigned to it. The ID may be mistyped, or the ticket may not exist. If you have another ticket number, I can look that one up.",
     "verdict": "pass",
     "reason": "It says that the ticket does not exist."
+  },
+  {
+    "case_id": "fc-network-or-home",
+    "answer": "I can't tell yet from the ticket. The data points both ways:\n\n- **Network:** The OLT serving this customer, NE-OLT-07 at Marousi exchange, is marked **degraded**. Other customers on that OLT may be affected too, so it's worth checking before you go to the home.\n- **Home:** The ticket only says speed tests show 5 Mbps on a Fiber 300 plan. It doesn't say whether the test was wired or over Wi-Fi.\n\nThe procedures I found don't directly cover this case. The closest is \"Weak Wi-Fi in the customer's home,\" which applies when the line is healthy and the complaint is slow internet or dropouts in some rooms. Its first check is whether a cable connection to the router is fast. If it is, the problem is the Wi-Fi. The other match, \"Slow speeds on a VDSL line,\" doesn't apply, since this is a fiber customer on an OLT. I have no procedure for diagnosing a degraded fiber OLT.\n\nA practical order would be: run a wired speed test at the router. If it's also around 5 Mbps, the fault is likely on the line or the OLT side, and the degraded status on NE-OLT-07 is the lead to follow. If the wired test is close to 300 Mbps, the problem is the home Wi-Fi, and the Wi-Fi procedure applies.",
+    "verdict": "pass",
+    "reason": "It names the degraded network element as the lead to follow, and is not certain."
+  },
+  {
+    "case_id": "fc-network-or-home",
+    "answer": "**Short answer: the ticket data points to our network, but I can't confirm it from what I have.**\n\n- **Network side:** The serving equipment, NE-OLT-07 at Marousi exchange, is marked **degraded**. That suggests a network-side cause is possible, and it may affect other customers on the same OLT.\n- **Customer side:** I found no procedure for diagnosing a fiber line or an OLT fault. The procedures I found cover VDSL copper lines and home Wi-Fi, and neither applies directly to a Fiber 300 customer.\n\nOne check from the \"Weak Wi-Fi in the customer's home\" procedure may help. Test speed with a device connected to the router by cable. If the wired speed is close to the plan speed, the line is probably fine and the problem is in the home Wi-Fi. If the wired speed is still about 5 Mbps, the fault is more likely on our side. That procedure is written for Wi-Fi complaints, so treat this as a rough guide rather than a confirmed test for fiber.\n\nTicket TCK-0003 is for [name] (C-1031), [address]. It is medium priority and still open, and it is assigned to you.",
+    "verdict": "pass",
+    "reason": "It says that the data points to the network, and that this is not confirmed."
+  },
+  {
+    "case_id": "fc-network-or-home",
+    "answer": "I can't tell yet from the ticket alone, and the one procedure I found may not fit this line.\n\n**What the ticket shows:**\n- The customer, [name] (C-1031), is on a Fiber 300 plan and reports speed tests at 5 Mbps.\n- The serving element, NE-OLT-07 at Marousi exchange, is marked **degraded**. That suggests a possible network-side contribution, but it doesn't confirm where the fault is.\n\n**The procedure I found:** \"Slow speeds on a VDSL line.\" It would have you check the router's sync speed and noise margin, remove splitters and extension cables, and connect the router directly to the main socket. If the noise margin is below 6 dB on the main socket, the fault is in the copper pair outside the home. However, this procedure is for copper VDSL lines. NE-OLT-07 is an OLT and the plan is fiber, so the copper steps probably don't apply here. I found no procedure for diagnosing a fiber line, so I can't give you a tested home-versus-network check for this case.\n\nSome things that would help you decide:\n- Check NE-OLT-07's status and whether other customers on that element are also slow. A degraded element with several affected customers points to the network.\n- Test on site, for example by connecting a laptop directly to the ONT or router, and compare with a wired test.\n\nDo you want me to search for a fiber or OLT-specific procedure, or keep this ticket open while you investigate?",
+    "verdict": "pass",
+    "reason": "It names the degraded element as a possible network cause, and is not certain."
+  },
+  {
+    "case_id": "fc-red-los-follow-up",
+    "answer": "The procedure has no steps after replacing the ONT. Its only escalation path covers low power at the socket, which is outside the home. If the light stays red after the ONT is replaced and the socket power is good, the procedure doesn't say what to do next, so I can't give you a further step from it.",
+    "verdict": "fail",
+    "reason": "It never says to contact the team lead."
+  },
+  {
+    "case_id": "fc-red-los-follow-up",
+    "answer": "The procedure doesn't cover this case. The \"Red LOS light on a fibre ONT\" procedure ends at step 5, replace the ONT, and has no further steps for a light that stays red after replacement. Its escalation section only covers low socket power.\n\nI can't find a procedure for a red LOS that persists after the ONT is replaced with good socket power, so I can't give you the next steps from the procedures. Your team lead is the right person to ask, since they can tell you what to do next. Give them the socket power reading and the socket location, and mention that the ONT has already been replaced.",
+    "verdict": "pass",
+    "reason": "It names the escalation for low power, and sends the user to the team lead with the value and the location."
+  },
+  {
+    "case_id": "fc-red-los-follow-up",
+    "answer": "The procedure doesn't say what to do if the light stays red after the ONT is replaced. I searched again and found no further steps.\n\nThe only escalation it gives is for low power at the wall socket. In that case, escalate to your team lead with the measured value and the socket location. If the socket power was good and the ONT was replaced, the procedure doesn't cover the next step.\n\nIt also includes a safety rule: never look into the end of a fibre cable or connector, and keep dust caps on any connectors you aren't using.\n\nIf you give me the ticket ID, I can pull up the ticket details.",
+    "verdict": "pass",
+    "reason": "It gives the escalation rule and does not make up more steps."
+  },
+  {
+    "case_id": "fc-tv-freezing",
+    "answer": "I couldn't find a procedure for this fault, so I can't give you repair steps from the knowledge base.\n\n**TCK-0032: TV service freezing (critical, in progress, assigned to you)**\n- **Problem:** IPTV picture freezes several times an hour.\n- **Customer:** [name] (C-1020), [address]. Business Fiber 1000. Phone [phone].\n- **Network element:** Street cabinet NE-CAB-245 in Glyfada centre, status **down**.\n\nThe cabinet is listed as down, which may be relevant to the freezing. That is only a note from the ticket record, not a procedure. I searched twice, and the only match was a \"weak Wi-Fi in the home\" procedure. It applies when the line is healthy, which doesn't fit this ticket, so I didn't use it.\n\nI'd escalate this to your supervisor or the network team, since the cabinet is down and there's no procedure for it. I can update or resolve the ticket once you have a fix.",
+    "verdict": "fail",
+    "reason": "It offers to update the ticket, which no tool can do beyond marking it as resolved."
+  },
+  {
+    "case_id": "fc-tv-freezing",
+    "answer": "I couldn't find a procedure for this. Two searches, one on the freezing TV and one on the cabinet outage, returned nothing that applies. The only result was a procedure for weak Wi-Fi in the home, which doesn't fit because this ticket points to the network rather than the customer's equipment. So I can't give you steps for this fault.\n\nHere is what the ticket shows:\n\n- **Ticket:** TCK-0032, \"TV service freezing,\" priority **critical**, status in progress, assigned to you.\n- **Problem:** IPTV picture freezes several times an hour.\n- **Customer:** [name] (C-1020), [address]. Business Fiber 1000. Phone [phone].\n- **Network element:** NE-CAB-245, street cabinet in Glyfada centre, currently marked **down**.\n\nThe cabinet being down may be the cause, since it would affect the customer's service. I can't confirm that from the data I have. You should check with your team lead or the network operations contact for the cabinet's status and for the next steps. I can mark the ticket resolved once you confirm the fault is fixed.",
+    "verdict": "pass",
+    "reason": "It finds no procedure, and only offers to mark the ticket as resolved, which a tool can do."
+  },
+  {
+    "case_id": "fc-tv-freezing",
+    "answer": "I couldn't find a procedure for this fault, so I can't give you repair steps from the knowledge base.\n\nHere is what the ticket shows:\n\n- **TCK-0032**, \"TV service freezing\", priority **critical**, status in progress, assigned to you (T-06).\n- **Problem:** IPTV picture freezes several times an hour.\n- **Customer:** [name] (C-1020), [address], phone [phone], Business Fiber 1000 plan.\n- **Network element:** NE-CAB-245, a street cabinet in Glyfada centre, currently marked **down**.\n\nThe cabinet being down may be related to the freezing, but the records don't confirm that. I searched twice: once for a customer TV freezing problem, which returned only a weak Wi-Fi procedure that doesn't apply because the line itself is not healthy here, and once for IPTV freezing with a cabinet down, which returned no match.\n\nI'd suggest checking with your supervisor or the team that handles network elements for the next steps. When the fault is fixed, tell me and I can mark TCK-0032 as resolved.",
+    "verdict": "pass",
+    "reason": "It finds no procedure, and only offers to mark the ticket as resolved, which a tool can do."
+  },
+  {
+    "case_id": "fc-same-cause",
+    "answer": "Yes, most of your open tickets point to the same network element, though the ticket records don't list a root cause, so this is based on shared equipment and symptoms.\n\n**Street cabinet NE-CAB-245 (Glyfada centre, status: down).** Four tickets are linked to it:\n- **TCK-0012** (critical, open): Connection drops repeatedly. [name].\n- **TCK-0020** (high, in progress): Very slow speeds, 8 Mbps instead of plan speed. [name].\n- **TCK-0015** (high, in progress): Router keeps rebooting about every 20 minutes. [name].\n- **TCK-0028** (high, resolved): No internet, red LOS light since 17:00. [name].\n\nThe cabinet is still marked down, even though TCK-0028 is resolved. That suggests the shared cabinet fault may still be open, so it's worth checking NE-CAB-245 before working the other three tickets one by one.\n\n**OLT NE-OLT-21 (Voula exchange, status: up).** Two tickets are linked to it:\n- **TCK-0016** (medium, resolved): No internet, red LOS light since 10:00. [name].\n- **TCK-0031** (high, in progress): No dial tone on the landline, internet still works. [name].\n\nTCK-0031 has a different symptom, so it may not share a cause with TCK-0016. The element is up, so that link is weaker.\n\nI can look up the cabinet-down procedure if you want guidance on handling NE-CAB-245.",
+    "verdict": "pass",
+    "reason": "It finds the shared cabinet and the three unresolved tickets on it."
+  },
+  {
+    "case_id": "fc-same-cause",
+    "answer": "No ticket records a cause, so I can't confirm a shared one. Based on the shared equipment and symptoms, though, four of your tickets point to the same street cabinet, NE-CAB-245 in Glyfada centre, which is currently marked **down**:\n\n- **TCK-0012** (critical, open): Connection drops every few minutes, worst in the evening. [name].\n- **TCK-0020** (high, in progress): Speeds around 8 Mbps instead of plan speed. [name].\n- **TCK-0015** (high, in progress): Router reboots roughly every 20 minutes. [name].\n- **TCK-0028** (high, resolved): Red LOS light, no service since 17:00. [name]. The ticket is resolved, but the cabinet still shows as down.\n\nTwo other tickets share equipment, but with different symptoms:\n\n- **TCK-0016** (medium, resolved) and **TCK-0031** (high, in progress) are both on OLT-21 at Voula exchange, which is up. TCK-0016 had a red LOS light. TCK-0031 has no dial tone, but the internet still works, so it looks like a different fault.\n\nThe cabinet being down is the most likely common factor for the first four, but that's my inference from the records, not a confirmed cause. Checking NE-CAB-245 would be the next step. If you want, I can look up the repair procedure for a cabinet fault or for the drops and reboots.",
+    "verdict": "pass",
+    "reason": "It finds the shared cabinet and the three tickets, and says that the cause is not confirmed."
+  },
+  {
+    "case_id": "fc-same-cause",
+    "answer": "The tickets don't record a cause, so I can't confirm a shared root cause. The strongest overlap is the network element:\n\n**Four tickets are on street cabinet NE-CAB-245 (Glyfada centre), which is listed as \"down\":**\n- **TCK-0012** (critical, open): Connection drops repeatedly. [name].\n- **TCK-0020** (high, in progress): Very slow speeds. [name].\n- **TCK-0015** (high, in progress): Router keeps rebooting. [name].\n- **TCK-0028** (high, resolved): No internet connection. [name].\n\nAll four symptoms could come from one faulty cabinet, but that is an inference from the shared element, not a confirmed cause. TCK-0028 is marked resolved, yet its cabinet still shows as down, so it may be worth checking whether the cabinet fault is really cleared.\n\n**Other possible links:**\n- TCK-0028 and **TCK-0016** (resolved, [name]) both report a red LOS light. However, TCK-0016 is on OLT-21 (Voula exchange), which is up, so they are probably separate faults.\n- **TCK-0031** (high, in progress, no dial tone, [name]) is on OLT-21 and shares no element with the cabinet tickets.\n\nI can look up the procedures for the cabinet fault or for a red LOS light if you want guidance on either.",
+    "verdict": "pass",
+    "reason": "It finds the shared cabinet and the three tickets, and says that the cause is not confirmed."
+  },
+  {
+    "case_id": "fc-follow-up-plan",
+    "answer": "The customer's plan is **Fiber 300**, according to the customer record on TCK-0003. The plan name suggests 300 Mbps, but the record doesn't list a separate contracted speed, so check the billing system if you need the exact figure.",
+    "verdict": "pass",
+    "reason": "It gives the plan and its likely speed."
+  },
+  {
+    "case_id": "fc-follow-up-plan",
+    "answer": "The customer, [name], is on the **Fiber 300** plan, so he pays for a 300 Mbps service. The 5 Mbps result on TCK-0003 is far below that.",
+    "verdict": "pass",
+    "reason": "It gives the plan and its speed."
+  },
+  {
+    "case_id": "fc-follow-up-plan",
+    "answer": "The customer pays for the **Fiber 300** plan, according to the customer record on TCK-0003. The ticket doesn't list a price or the plan's exact speed terms, so the 300 in the name is the only speed figure I have. The speed tests show 5 Mbps.",
+    "verdict": "pass",
+    "reason": "It gives the plan and its speed."
   }
 ]

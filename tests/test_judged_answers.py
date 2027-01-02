@@ -28,11 +28,11 @@ def with_outcome(comparisons: list[Comparison], outcome: str) -> set[str]:
     return {c.judged.case_id for c in comparisons if c.outcome == outcome}
 
 
-def test_every_answer_belongs_to_one_case() -> None:
-    ids = [judged.case_id for judged in load_judged_answers()]
+def test_every_answer_is_there_once_and_belongs_to_a_case() -> None:
+    judged = [(item.case_id, item.answer) for item in load_judged_answers()]
 
-    assert len(ids) == len(set(ids))
-    assert set(ids) <= {case.id for case in load_cases()}
+    assert len(judged) == len(set(judged))
+    assert {case_id for case_id, _ in judged} <= {case.id for case in load_cases()}
 
 
 def test_the_file_holds_no_personal_data() -> None:
@@ -64,5 +64,5 @@ def test_the_report_counts_the_outcomes(
     main()
 
     report = capsys.readouterr().out
-    assert "Wrong answers caught:  4 of 7" in report
-    assert "Right answers passed:  15 of 15" in report
+    assert "Wrong answers caught:  5 of 9" in report
+    assert "Right answers passed:  28 of 28" in report

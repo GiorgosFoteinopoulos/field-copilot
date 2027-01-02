@@ -17,16 +17,17 @@ from field_copilot.run_records import RunRecord, load_records
 
 
 def check_same_agent(records: Sequence[RunRecord]) -> None:
-    """Stop unless the runs differ only by chance: same code, model, judge and cases."""
+    """Stop unless the runs differ only by chance: same code, model, checks and cases."""
     if len(records) < 2:
         raise SystemExit(f"Found {len(records)} saved run(s). Chance needs at least 2.")
     versions = {
-        (r.code, r.model, r.judge, tuple(sorted(r.cases))): r.run_name for r in records
+        (r.code, r.model, r.judge, r.checks, tuple(sorted(r.cases))): r.run_name
+        for r in records
     }
     if len(versions) > 1:
         lines = [
             f"  {r.run_name}: code {r.code}, model {r.model}, judge {r.judge}, "
-            f"{len(r.cases)} cases"
+            f"checks {r.checks}, {len(r.cases)} cases"
             for r in records
         ]
         raise SystemExit(

@@ -34,7 +34,7 @@ from field_copilot.embeddings import create_embeddings
 from field_copilot.evaluation_rules import broken_rules
 from field_copilot.evaluation_set import EvaluationCase, load_cases
 from field_copilot.evaluation_upload import compare, fetch_items
-from field_copilot.judge import Judge, create_judge, find_problems
+from field_copilot.judge import Judge, checks_version, create_judge, find_problems
 from field_copilot.knowledge import KnowledgeBase, PostgresKnowledgeBase
 from field_copilot.llm import create_analysis_model, create_answer_model
 from field_copilot.masking import Masker
@@ -403,7 +403,12 @@ def run_for_real(name: str, cases: list[EvaluationCase], settings: Settings) -> 
         )
 
     version = code_version()
-    versions = {"code": version, "model": settings.model_name, "judge": judge.name}
+    versions = {
+        "code": version,
+        "model": settings.model_name,
+        "judge": judge.name,
+        "checks": checks_version(),
+    }
     print(f"Code {version}, model {settings.model_name}, {len(cases)} cases")
     try:
         result, checked = run_experiment(

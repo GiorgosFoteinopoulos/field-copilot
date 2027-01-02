@@ -5,6 +5,8 @@ costs tokens and can be wrong. So the free rules go first, and the judge is only
 about answers that pass them. Test it with judged_answers.py before you trust it.
 """
 
+import hashlib
+
 from langchain_core.callbacks import UsageMetadataCallbackHandler
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import HumanMessage, SystemMessage
@@ -12,7 +14,7 @@ from pydantic import BaseModel, Field
 
 from field_copilot.config import Settings
 from field_copilot.evaluation_rules import broken_rules
-from field_copilot.evaluation_set import EvaluationCase
+from field_copilot.evaluation_set import EvaluationCase, load_cases
 from field_copilot.llm import create_chat_model
 from field_copilot.repository import FieldRepository
 
@@ -91,6 +93,16 @@ def create_judge(settings: Settings, model_name: str = JUDGE_MODEL) -> Judge:
         update={"model_name": model_name, "max_tokens": JUDGE_MAX_TOKENS}
     )
     return Judge(create_chat_model(judge_settings, name="judge-answer"), model_name)
+
+
+def checks_version() -> str:
+    """A short fingerprint of the evaluation set and the judge's instructions.
+
+    Like hashCode() in Java: if one letter of them changes, the fingerprint changes. Two
+    runs are only comparable when their answers were checked against the same text.
+    """
+    parts = [JUDGE_PROMPT, *(case.model_dump_json() for case in load_cases())]
+    return hashlib.sha256("\n".join(parts).encode()).hexdigest()[:8]
 
 
 def find_problems(
